@@ -1,4 +1,4 @@
-import { X, Plus, Minus, Trash2, ShoppingBag, ArrowRight } from 'lucide-react';
+import { X, Plus, Minus, Trash2, ShoppingBag, ArrowRight, Tag } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
 
@@ -11,9 +11,9 @@ export default function CartDrawer() {
     updateQuantity,
     removeFromCart,
     totalItems,
+    cartSubtotal,
     normalSubtotal,
-    studentSubtotal,
-    totalSavings
+    potentialStudentSavings
   } = useCart();
 
   if (!isCartOpen) return null;
@@ -22,6 +22,8 @@ export default function CartDrawer() {
     setIsCartOpen(false);
     navigate('/checkout');
   };
+
+  const displayTotal = cartSubtotal || normalSubtotal || 0;
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', justifyContent: 'flex-end' }}>
@@ -79,21 +81,24 @@ export default function CartDrawer() {
           </button>
         </div>
 
-        {/* Student Savings Highlight Banner */}
-        {totalSavings > 0 && (
+        {/* Informational Offer Hint Only (No direct deduction!) */}
+        {potentialStudentSavings > 0 && (
           <div style={{
-            backgroundColor: '#F0FDF4',
-            borderBottom: '1px solid #BBF7D0',
+            backgroundColor: '#F8FAFC',
+            borderBottom: '1px solid #E2E8F0',
             padding: '10px 20px',
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            fontSize: '0.85rem',
-            color: '#166534',
+            fontSize: '0.8rem',
+            color: '#334155',
             fontWeight: '600'
           }}>
-            <span>🎓 Student Benefit:</span>
-            <span>You are saving <strong>₹{totalSavings.toLocaleString('en-IN')}</strong> on this cart!</span>
+            <Tag size={14} color="#4F46E5" />
+            <span>
+              💡 Student Tip: Checkout par Student ID / Coupon lagane par extra{' '}
+              <strong style={{ color: '#166534' }}>₹{potentialStudentSavings.toLocaleString('en-IN')}</strong> tak bach sakta hai!
+            </span>
           </div>
         )}
 
@@ -105,7 +110,7 @@ export default function CartDrawer() {
               <h3 style={{ fontSize: '1.1rem', fontWeight: '700', color: '#0F172A', marginBottom: '6px' }}>
                 Your cart is empty!
               </h3>
-              <p style={{ fontSize: '0.85rem' }}>Add student-exclusive deals and products to get started.</p>
+              <p style={{ fontSize: '0.85rem' }}>Add products from the store to get started.</p>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -137,19 +142,14 @@ export default function CartDrawer() {
                   {/* Details */}
                   <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                     <div>
-                      {/* 👈 YAHAN HAI CHANGE: item.title || item.name */}
                       <h4 style={{ fontSize: '0.85rem', fontWeight: '700', color: '#0F172A', margin: 0, lineHeight: '1.3' }}>
                         {item.title || item.name}
                       </h4>
+                      {/* ✅ ONLY ACTUAL PRICE (NO PRE-DISCOUNT) */}
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '4px' }}>
-                        <span style={{ fontSize: '0.95rem', fontWeight: '800', color: '#4F46E5' }}>
-                          ₹{(item.studentPrice || item.price).toLocaleString('en-IN')}
+                        <span style={{ fontSize: '1rem', fontWeight: '800', color: '#0F172A' }}>
+                          ₹{item.price.toLocaleString('en-IN')}
                         </span>
-                        {item.studentPrice && item.studentPrice < item.price && (
-                          <span style={{ fontSize: '0.75rem', color: '#94A3B8', textDecoration: 'line-through' }}>
-                            ₹{item.price.toLocaleString('en-IN')}
-                          </span>
-                        )}
                       </div>
                     </div>
 
@@ -214,18 +214,13 @@ export default function CartDrawer() {
               <span>🚚 Free Campus Delivery Unlocked</span>
             </div>
 
-            {/* Subtotal */}
+            {/* Subtotal (Exact Actual Price) */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '16px' }}>
               <span style={{ fontSize: '0.9rem', color: '#64748B', fontWeight: '600' }}>Subtotal:</span>
               <div style={{ textAlign: 'right' }}>
                 <span style={{ fontSize: '1.4rem', fontWeight: '800', color: '#0F172A' }}>
-                  ₹{studentSubtotal.toLocaleString('en-IN')}
+                  ₹{displayTotal.toLocaleString('en-IN')}
                 </span>
-                {totalSavings > 0 && (
-                  <div style={{ fontSize: '0.75rem', color: '#94A3B8', textDecoration: 'line-through' }}>
-                    ₹{normalSubtotal.toLocaleString('en-IN')}
-                  </div>
-                )}
               </div>
             </div>
 

@@ -58,20 +58,20 @@ export const CartProvider = ({ children }) => {
     localStorage.removeItem('nexo_cart');
   };
 
-  // 5. Calculations (Totals & Student Savings)
+  // 5. Calculations (Only Actual Prices - No Automatic Pre-Discount!)
   const totalItems = cartItems.reduce((acc, item) => acc + item.quantity, 0);
 
-  const normalSubtotal = cartItems.reduce(
+  // ✅ Actual Market Subtotal (Exact price without any pre-discount)
+  const cartSubtotal = cartItems.reduce(
     (acc, item) => acc + item.price * item.quantity,
     0
   );
 
-  const studentSubtotal = cartItems.reduce(
-    (acc, item) => acc + (item.studentPrice || item.price) * item.quantity,
+  // 💡 Informational only (Checkout par coupon lagane par kitna bachega)
+  const potentialStudentSavings = cartItems.reduce(
+    (acc, item) => acc + Math.max(0, (item.price - (item.studentPrice || item.price)) * item.quantity),
     0
   );
-
-  const totalSavings = Math.max(0, normalSubtotal - studentSubtotal);
 
   return (
     <CartContext.Provider
@@ -84,9 +84,11 @@ export const CartProvider = ({ children }) => {
         updateQuantity,
         clearCart,
         totalItems,
-        normalSubtotal,
-        studentSubtotal,
-        totalSavings,
+        cartSubtotal,
+        normalSubtotal: cartSubtotal,
+        studentSubtotal: cartSubtotal, // 👈 Safe fallback taaki CartDrawer kabhi crash na ho
+        totalSavings: 0,              // 👈 0 upfront discount (sirf coupon lagane par milega)
+        potentialStudentSavings,
       }}
     >
       {children}

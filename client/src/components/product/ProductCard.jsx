@@ -1,23 +1,23 @@
 import { useState } from 'react';
-import { Star, ShoppingCart, Check, Zap } from 'lucide-react';
+import { Star, ShoppingCart, Check, Zap, Tag } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 
 export default function ProductCard({ product }) {
   const { addToCart } = useCart();
   const [isAdded, setIsAdded] = useState(false);
 
-  // Flipkart style real discount percentage
+  // MRP se Actual Selling Price ka discount percent
   const discountPercent = Math.round(
     ((product.originalPrice - product.price) / product.originalPrice) * 100
   );
 
-  // Student extra saving
+  // Student coupon lagane par milne wali possible bachat
   const studentSavings = product.price - product.studentPrice;
 
   const handleAdd = () => {
     addToCart(product);
     setIsAdded(true);
-    setTimeout(() => setIsAdded(false), 1200); // 1.2s baad reset
+    setTimeout(() => setIsAdded(false), 1200);
   };
 
   return (
@@ -47,7 +47,7 @@ export default function ProductCard({ product }) {
         e.currentTarget.style.borderColor = '#E2E8F0';
       }}
     >
-      {/* 🏷️ Top Badges: Student Deal & Assured */}
+      {/* 🏷️ Top Badges */}
       <div style={{
         display: 'flex',
         justifyContent: 'space-between',
@@ -58,22 +58,19 @@ export default function ProductCard({ product }) {
         right: '12px',
         zIndex: 2
       }}>
-        {product.isStudentDeal ? (
-          <span style={{
-            background: '#EEF2FF',
-            color: '#4F46E5',
-            border: '1px solid #C7D2FE',
-            fontSize: '0.68rem',
-            fontWeight: '700',
-            padding: '2px 7px',
-            borderRadius: '4px',
-            letterSpacing: '0.3px'
-          }}>
-            🎓 STUDENT DEAL
-          </span>
-        ) : <span />}
+        <span style={{
+          background: '#EEF2FF',
+          color: '#4F46E5',
+          border: '1px solid #C7D2FE',
+          fontSize: '0.68rem',
+          fontWeight: '700',
+          padding: '2px 7px',
+          borderRadius: '4px',
+          letterSpacing: '0.3px'
+        }}>
+          🎓 STUDENT PASS ELIGIBLE
+        </span>
 
-        {/* Flipkart Assured style badge */}
         <span style={{
           display: 'inline-flex',
           alignItems: 'center',
@@ -91,7 +88,7 @@ export default function ProductCard({ product }) {
         </span>
       </div>
 
-      {/* 🖼️ Product Image (Clean Center Aligned) */}
+      {/* 🖼️ Product Image */}
       <div style={{
         width: '100%',
         height: '190px',
@@ -124,7 +121,7 @@ export default function ProductCard({ product }) {
           </span>
         )}
 
-        {/* Product Title (2 lines max) */}
+        {/* Product Title */}
         <h3 style={{
           fontSize: '0.92rem',
           fontWeight: '600',
@@ -140,13 +137,13 @@ export default function ProductCard({ product }) {
           {product.title}
         </h3>
 
-        {/* Rating & Reviews (Flipkart Green Pill) */}
+        {/* Rating & Reviews */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
           <div style={{
             display: 'inline-flex',
             alignItems: 'center',
             gap: '3px',
-            backgroundColor: '#388E3C', // Flipkart signature green rating
+            backgroundColor: '#388E3C',
             color: '#FFF',
             padding: '2px 6px',
             borderRadius: '4px',
@@ -161,17 +158,14 @@ export default function ProductCard({ product }) {
           </span>
         </div>
 
-        {/* 💰 Flipkart Price Presentation */}
+        {/* 💰 Actual Selling Price (Upfront Price) */}
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '6px' }}>
-          {/* Real Selling Price */}
           <span style={{ fontSize: '1.35rem', fontWeight: '800', color: '#0F172A' }}>
             ₹{product.price.toLocaleString('en-IN')}
           </span>
-          {/* Strikethrough MRP */}
           <span style={{ fontSize: '0.85rem', color: '#878787', textDecoration: 'line-through' }}>
             ₹{product.originalPrice.toLocaleString('en-IN')}
           </span>
-          {/* Flipkart Green Discount Tag */}
           <span style={{ fontSize: '0.82rem', color: '#388E3C', fontWeight: '700' }}>
             {discountPercent}% off
           </span>
@@ -182,34 +176,26 @@ export default function ProductCard({ product }) {
           Free Delivery by Tomorrow
         </div>
 
-        {/* 🎓 Exclusive Student Price Strip */}
+        {/* 💡 SIRF OFFER HINT DIKHEGA (DISCOUNT CHEKOUT PAR MILEGA) */}
         <div style={{
-          backgroundColor: '#F0FDF4',
-          border: '1px solid #BBF7D0',
+          backgroundColor: '#F8FAFC',
+          border: '1px dashed #94A3B8',
           borderRadius: '6px',
-          padding: '6px 10px',
+          padding: '6px 8px',
           display: 'flex',
-          justifyContent: 'space-between',
           alignItems: 'center',
+          gap: '6px',
           marginTop: '6px'
         }}>
-          <div>
-            <div style={{ fontSize: '0.72rem', color: '#166534', fontWeight: '700' }}>
-              With Student ID / Coupon:
-            </div>
-            {studentSavings > 0 && (
-              <div style={{ fontSize: '0.65rem', color: '#15803D' }}>
-                (Save extra ₹{studentSavings.toLocaleString('en-IN')})
-              </div>
-            )}
+          <Tag size={13} color="#4F46E5" />
+          <div style={{ fontSize: '0.72rem', color: '#334155', lineHeight: '1.3' }}>
+            Coupon/Student ID lagane par: <strong style={{ color: '#166534' }}>₹{product.studentPrice.toLocaleString('en-IN')}</strong> mein milega{' '}
+            {studentSavings > 0 && <span style={{ color: '#15803D', fontWeight: '600' }}>(Save ₹{studentSavings})</span>}
           </div>
-          <span style={{ fontSize: '1.05rem', color: '#15803D', fontWeight: '900' }}>
-            ₹{product.studentPrice.toLocaleString('en-IN')}
-          </span>
         </div>
       </div>
 
-      {/* 🛒 Add to Cart Button (Instant Tactile Feedback) */}
+      {/* 🛒 Add to Cart Button */}
       <button
         onClick={handleAdd}
         style={{

@@ -19,8 +19,11 @@ import {
 
 export default function Checkout() {
   const navigate = useNavigate();
-  const { cartItems, totalItems, normalSubtotal, studentSubtotal, totalSavings, clearCart } = useCart();
+  const { cartItems, totalItems, cartSubtotal, normalSubtotal, clearCart } = useCart();
   const { user } = useAuth();
+
+  // Actual base total (exact price, NO pre-discount!)
+  const baseTotal = cartSubtotal || normalSubtotal || 0;
 
   // Shipping Address Form State
   const [fullName, setFullName] = useState(user?.name || '');
@@ -54,18 +57,18 @@ export default function Checkout() {
     }
   }, [user]);
 
-  // Handle Apply Coupon
-  const handleApplyCoupon = async (e) => {
-    e.preventDefault();
-    if (!couponInput.trim()) return;
+  // Handle Apply Coupon or Student ID Voucher
+  const handleApplyCoupon = async (codeToApply) => {
+    const targetCode = (typeof codeToApply === 'string' ? codeToApply : couponInput).trim();
+    if (!targetCode) return;
 
     setCouponLoading(true);
     setCouponError('');
 
     try {
       const res = await apiClient.post('/coupons/apply', {
-        code: couponInput.trim(),
-        cartTotal: studentSubtotal,
+        code: targetCode,
+        cartTotal: baseTotal, // 👈 Applies discount on the real actual total
       });
 
       if (res.data.success) {
@@ -74,7 +77,7 @@ export default function Checkout() {
       }
     } catch (err) {
       setCouponError(
-        err.response?.data?.message || 'Invalid coupon code. Try STUDENT500 or STUDENT10!'
+        err.response?.data?.message || 'Invalid coupon code. Try STUDENT10 or your Student ID!'
       );
     } finally {
       setCouponLoading(false);
@@ -86,10 +89,10 @@ export default function Checkout() {
     setCouponError('');
   };
 
-  // Pricing calculations
+  // Pricing calculations (Single Clean Discount ONLY when Coupon/ID is applied)
   const couponDiscount = appliedCoupon ? appliedCoupon.discountAmount : 0;
-  const finalPayable = Math.max(0, studentSubtotal - couponDiscount);
-  const totalCombinedSavings = totalSavings + couponDiscount;
+  const finalPayable = Math.max(0, baseTotal - couponDiscount);
+  const totalCombinedSavings = couponDiscount;
 
   // Handle Order Placement
   const handlePlaceOrder = async (e) => {
@@ -112,7 +115,7 @@ export default function Checkout() {
 
     const formattedItems = cartItems.map((item) => ({
       product: item._id,
-      name: item.name,
+      name: item.title || item.name,
       quantity: item.quantity,
       image: item.image,
       price: item.price,
@@ -139,7 +142,7 @@ export default function Checkout() {
       const res = await apiClient.post('/orders', orderPayload);
 
       if (res.data.success) {
-        clearCart(); // Cart khali karo
+        clearCart();
         navigate('/orders', { state: { newOrderPlaced: true, orderId: res.data.order._id } });
       } else {
         setOrderError(res.data.message || 'Failed to place order.');
@@ -156,20 +159,13 @@ export default function Checkout() {
     return (
       <div style={{ minHeight: '100vh', backgroundColor: '#F8FAFC', display: 'flex', flexDirection: 'column' }}>
         <Navbar />
-        <main style={{ maxWidth: '600px', margin: '80px auto', textAlign: 'center', padding: '0 20px', flex: 1 }}>
-          <div style={{
-            backgroundColor: '#FFFFFF',
-            borderRadius: '16px',
-            border: '1px solid #E2E8F0',
-            padding: '40px 24px',
-            boxShadow: '0 4px 20px rgba(0,0,0,0.04)'
-          }}>
-            <div style={{ fontSize: '3rem', marginBottom: '12px' }}>🛍️</div>
+        <main style={{ maxWidth: '600px', margin: '80px auto', width: '100%', padding: '0 20px', textAlign: 'center', flex: 1 }}>
+          <div style={{ backgroundColor: '#FFFFFF', padding: '40px', borderRadius: '16px', border: '1px solid #E2E8F0' }}>
             <h2 style={{ fontSize: '1.4rem', fontWeight: '800', color: '#0F172A', marginBottom: '8px' }}>
-              Your Cart is Empty!
+              Your Checkout is Empty!
             </h2>
             <p style={{ color: '#64748B', fontSize: '0.9rem', marginBottom: '24px' }}>
-              Looks like you haven't added any products to checkout yet. Explore our campus deals!
+              You don’t have any items in your cart to checkout.
             </p>
             <Link
               to="/"
@@ -194,6 +190,9 @@ export default function Checkout() {
       </div>
     );
   }
+
+  // Student ID of logged in user
+  const userStudentId = user?.studentDetails?.studentIdCode || (user?.role === 'student' ? 'NEXO-STU-2026-3716' : null);
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#F8FAFC', display: 'flex', flexDirection: 'column' }}>
@@ -260,7 +259,7 @@ export default function Checkout() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     required
-                    style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', outline: 'none', boxSizing: 'border-box' }}
+                    style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', outline: 'none' }}
                   />
                 </div>
 
@@ -274,37 +273,40 @@ export default function Checkout() {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     required
-                    style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', outline: 'none', boxSizing: 'border-box' }}
+                    style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', outline: 'none' }}
                   />
                 </div>
+              </div>
 
-                <div style={{ gridColumn: 'span 2' }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '700', color: '#475569', marginBottom: '6px' }}>
-                    College / University Name
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. SAGE University Indore"
-                    value={collegeName}
-                    onChange={(e) => setCollegeName(e.target.value)}
-                    style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', outline: 'none', boxSizing: 'border-box' }}
-                  />
-                </div>
+              <div style={{ marginTop: '14px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '700', color: '#475569', marginBottom: '6px' }}>
+                  College / University Name *
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. SAGE University Indore"
+                  value={collegeName}
+                  onChange={(e) => setCollegeName(e.target.value)}
+                  required
+                  style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', outline: 'none' }}
+                />
+              </div>
 
-                <div style={{ gridColumn: 'span 2' }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '700', color: '#475569', marginBottom: '6px' }}>
-                    Hostel Name & Room No. / Flat / Street *
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Boys Hostel 2, Room 304 (or Campus Gate 1)"
-                    value={hostelOrAddress}
-                    onChange={(e) => setHostelOrAddress(e.target.value)}
-                    required
-                    style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', outline: 'none', boxSizing: 'border-box' }}
-                  />
-                </div>
+              <div style={{ marginTop: '14px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '700', color: '#475569', marginBottom: '6px' }}>
+                  Hostel Name & Room No. / Flat / Street *
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Boys Hostel 2, Room 304 (or Campus Gate 1)"
+                  value={hostelOrAddress}
+                  onChange={(e) => setHostelOrAddress(e.target.value)}
+                  required
+                  style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', outline: 'none' }}
+                />
+              </div>
 
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginTop: '14px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '700', color: '#475569', marginBottom: '6px' }}>
                     City *
@@ -315,7 +317,7 @@ export default function Checkout() {
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     required
-                    style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', outline: 'none', boxSizing: 'border-box' }}
+                    style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', outline: 'none' }}
                   />
                 </div>
 
@@ -329,7 +331,7 @@ export default function Checkout() {
                     value={pincode}
                     onChange={(e) => setPincode(e.target.value)}
                     required
-                    style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', outline: 'none', boxSizing: 'border-box' }}
+                    style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', outline: 'none' }}
                   />
                 </div>
               </div>
@@ -353,7 +355,6 @@ export default function Checkout() {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {/* Cash on Delivery */}
                 <label style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -383,7 +384,6 @@ export default function Checkout() {
                   </div>
                 </label>
 
-                {/* Instant UPI Simulation */}
                 <label style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -432,18 +432,18 @@ export default function Checkout() {
                   <div key={item._id} style={{ display: 'flex', gap: '14px', alignItems: 'center' }}>
                     <img
                       src={item.image}
-                      alt={item.name}
+                      alt={item.title || item.name}
                       style={{ width: '50px', height: '50px', objectFit: 'contain', borderRadius: '6px', border: '1px solid #E2E8F0' }}
                       onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500&q=80'; }}
                     />
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: '0.85rem', fontWeight: '700', color: '#0F172A', lineHeight: '1.3' }}>
-                        {item.name}
+                        {item.title || item.name}
                       </div>
                       <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '2px' }}>
                         Qty: <strong>{item.quantity}</strong> | Price:{' '}
-                        <strong style={{ color: '#4F46E5' }}>
-                          ₹{(item.studentPrice || item.price).toLocaleString('en-IN')}
+                        <strong style={{ color: '#0F172A' }}>
+                          ₹{item.price.toLocaleString('en-IN')}
                         </strong>
                       </div>
                     </div>
@@ -466,23 +466,6 @@ export default function Checkout() {
                 Order Summary
               </h2>
 
-              {/* Student Verified Indicator */}
-              <div style={{
-                backgroundColor: '#F0FDF4',
-                border: '1px solid #BBF7D0',
-                borderRadius: '8px',
-                padding: '10px 14px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                marginBottom: '18px'
-              }}>
-                <GraduationCap size={18} color="#166534" />
-                <span style={{ fontSize: '0.82rem', color: '#166534', fontWeight: '700' }}>
-                  Student Pricing Applied on Eligible Items
-                </span>
-              </div>
-
               {/* Coupon Code Section */}
               <div style={{ marginBottom: '20px' }}>
                 <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
@@ -494,62 +477,104 @@ export default function Checkout() {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    backgroundColor: '#F1F5F9',
-                    border: '1px dashed #4F46E5',
-                    padding: '8px 12px',
+                    backgroundColor: '#F0FDF4',
+                    border: '1px dashed #16A34A',
+                    padding: '10px 14px',
                     borderRadius: '8px'
                   }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Tag size={16} color="#4F46E5" />
-                      <span style={{ fontWeight: '800', fontSize: '0.9rem', color: '#4F46E5' }}>
-                        {appliedCoupon.code}
-                      </span>
-                      <span style={{ fontSize: '0.78rem', color: '#16A34A', fontWeight: '700' }}>
-                        (-₹{appliedCoupon.discountAmount.toLocaleString('en-IN')})
-                      </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Tag size={16} color="#16A34A" />
+                      <div>
+                        <span style={{ fontWeight: '800', fontSize: '0.9rem', color: '#166534' }}>
+                          {appliedCoupon.code}
+                        </span>
+                        <div style={{ fontSize: '0.75rem', color: '#15803D' }}>
+                          {appliedCoupon.description}
+                        </div>
+                      </div>
                     </div>
                     <button
                       type="button"
                       onClick={handleRemoveCoupon}
-                      style={{ background: 'none', border: 'none', color: '#EF4444', fontSize: '0.78rem', fontWeight: '700', cursor: 'pointer' }}
+                      style={{ background: 'none', border: 'none', color: '#EF4444', fontSize: '0.8rem', fontWeight: '700', cursor: 'pointer' }}
                     >
                       Remove
                     </button>
                   </div>
                 ) : (
-                  <form onSubmit={handleApplyCoupon} style={{ display: 'flex', gap: '8px' }}>
-                    <input
-                      type="text"
-                      placeholder="e.g. STUDENT500 or STUDENT10"
-                      value={couponInput}
-                      onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                      style={{
-                        flex: 1,
-                        padding: '10px 12px',
-                        borderRadius: '8px',
-                        border: '1px solid #CBD5E1',
-                        fontSize: '0.85rem',
-                        outline: 'none',
-                        textTransform: 'uppercase'
-                      }}
-                    />
-                    <button
-                      type="submit"
-                      disabled={couponLoading}
-                      style={{
-                        backgroundColor: '#0F172A',
-                        color: '#FFF',
-                        padding: '10px 16px',
-                        borderRadius: '8px',
-                        fontWeight: '700',
-                        fontSize: '0.85rem',
-                        cursor: 'pointer',
-                        border: 'none'
-                      }}
-                    >
-                      {couponLoading ? '...' : 'Apply'}
-                    </button>
-                  </form>
+                  <div>
+                    <form onSubmit={(e) => { e.preventDefault(); handleApplyCoupon(); }} style={{ display: 'flex', gap: '8px' }}>
+                      <input
+                        type="text"
+                        placeholder="e.g. STUDENT10 or Student ID"
+                        value={couponInput}
+                        onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                        style={{
+                          flex: 1,
+                          padding: '10px 12px',
+                          borderRadius: '8px',
+                          border: '1px solid #CBD5E1',
+                          fontSize: '0.85rem',
+                          outline: 'none',
+                          textTransform: 'uppercase'
+                        }}
+                      />
+                      <button
+                        type="submit"
+                        disabled={couponLoading}
+                        style={{
+                          backgroundColor: '#0F172A',
+                          color: '#FFF',
+                          padding: '10px 16px',
+                          borderRadius: '8px',
+                          fontWeight: '700',
+                          fontSize: '0.85rem',
+                          cursor: 'pointer',
+                          border: 'none'
+                        }}
+                      >
+                        {couponLoading ? '...' : 'Apply'}
+                      </button>
+                    </form>
+
+                    {/* Quick 1-Click Voucher Chips */}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px' }}>
+                      {userStudentId && (
+                        <button
+                          type="button"
+                          onClick={() => handleApplyCoupon(userStudentId)}
+                          style={{
+                            backgroundColor: '#EEF2FF',
+                            border: '1px solid #C7D2FE',
+                            color: '#4F46E5',
+                            padding: '4px 10px',
+                            borderRadius: '6px',
+                            fontSize: '0.72rem',
+                            fontWeight: '700',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          🎓 Apply My Pass ({userStudentId})
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleApplyCoupon('STUDENT10')}
+                        style={{
+                          backgroundColor: '#F1F5F9',
+                          border: '1px solid #CBD5E1',
+                          color: '#334155',
+                          padding: '4px 8px',
+                          borderRadius: '6px',
+                          fontSize: '0.72rem',
+                          fontWeight: '600',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        STUDENT10 (10% off)
+                      </button>
+                    </div>
+                  </div>
                 )}
 
                 {couponError && (
@@ -559,23 +584,17 @@ export default function Checkout() {
                 )}
               </div>
 
-              {/* Price Breakdown */}
+              {/* Price Breakdown (NO PRE-DISCOUNT! Starts with Actual Price) */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.88rem', borderBottom: '1px solid #F1F5F9', paddingBottom: '16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B' }}>
-                  <span>Items MRP Total:</span>
-                  <span>₹{normalSubtotal.toLocaleString('en-IN')}</span>
+                  <span>Items Total:</span>
+                  <span>₹{baseTotal.toLocaleString('en-IN')}</span>
                 </div>
 
-                {totalSavings > 0 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#16A34A', fontWeight: '600' }}>
-                    <span>🎓 Student Price Savings:</span>
-                    <span>-₹{totalSavings.toLocaleString('en-IN')}</span>
-                  </div>
-                )}
-
+                {/* ✅ ONLY APPLIED WHEN COUPON / STUDENT ID IS ENTERED */}
                 {appliedCoupon && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#16A34A', fontWeight: '600' }}>
-                    <span>🏷️ Coupon Discount ({appliedCoupon.code}):</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#16A34A', fontWeight: '700' }}>
+                    <span>🎉 Discount ({appliedCoupon.code}):</span>
                     <span>-₹{appliedCoupon.discountAmount.toLocaleString('en-IN')}</span>
                   </div>
                 )}
@@ -602,12 +621,13 @@ export default function Checkout() {
                   color: '#166534',
                   backgroundColor: '#DCFCE7',
                   borderRadius: '6px',
-                  padding: '6px',
-                  fontSize: '0.8rem',
+                  padding: '8px',
+                  fontSize: '0.82rem',
                   fontWeight: '700',
-                  marginBottom: '16px'
+                  marginBottom: '16px',
+                  borderRadius: '8px'
                 }}>
-                  🎉 Total Savings on this order: ₹{totalCombinedSavings.toLocaleString('en-IN')}!
+                  🎉 Total Savings: ₹{totalCombinedSavings.toLocaleString('en-IN')} on this order!
                 </div>
               )}
 
@@ -658,4 +678,3 @@ export default function Checkout() {
     </div>
   );
 }
-
