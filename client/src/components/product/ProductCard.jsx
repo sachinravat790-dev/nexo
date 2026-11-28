@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Star, ShoppingCart, Check, Zap, Tag } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 
 export default function ProductCard({ product }) {
+  const navigate = useNavigate();
   const { addToCart } = useCart();
   const [isAdded, setIsAdded] = useState(false);
 
@@ -14,7 +16,14 @@ export default function ProductCard({ product }) {
   // Student coupon lagane par milne wali possible bachat
   const studentSavings = product.price - product.studentPrice;
 
-  const handleAdd = () => {
+  // Click card to open Flipkart-Style Product Details
+  const handleCardClick = () => {
+    navigate(`/product/${product._id}`);
+  };
+
+  // Add to cart with stopPropagation so it doesn't open product details page
+  const handleAdd = (e) => {
+    e.stopPropagation();
     addToCart(product);
     setIsAdded(true);
     setTimeout(() => setIsAdded(false), 1200);
@@ -22,6 +31,7 @@ export default function ProductCard({ product }) {
 
   return (
     <div
+      onClick={handleCardClick}
       style={{
         backgroundColor: '#FFFFFF',
         border: '1px solid #E2E8F0',

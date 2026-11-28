@@ -9,6 +9,7 @@ import VerifyStudents from './pages/admin/VerifyStudents';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import Checkout from './pages/Checkout';
 import MyOrders from './pages/MyOrders';
+import ProductDetails from './pages/ProductDetails';
 
 function App() {
   return (
@@ -19,7 +20,10 @@ function App() {
             {/* 1. Main Home Storefront */}
             <Route path="/" element={<Home />} />
 
-            {/* 2. Authentication (Login / Register) */}
+            {/* 2. Flipkart-Style Product Details Page (PDP) */}
+            <Route path="/product/:id" element={<ProductDetails />} />
+
+            {/* 3. Authentication (Login / Register) */}
             <Route path="/login" element={<Auth />} />
             <Route path="/signup" element={<Auth />} />
 

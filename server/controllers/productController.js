@@ -5,10 +5,10 @@ const Category = require('../models/Category');
 // Agar user "bag" search kare toh "backpack", "travel bag", "laptop bag" sab match honge.
 // Agar "shoes" search kare toh "sneakers", "running", "campus", "puma" sab match honge.
 const SYNONYM_MAP = {
-  bag: ['bag', 'bags', 'backpack', 'backpacks', 'rucksack', 'luggage', 'duffle', 'laptop bag', 'school bag', 'college bag', 'travel'],
+  bag: ['bag', 'bags', 'backpack', 'backpacks', 'rucksack', 'luggage', 'duffle', 'laptop bag', 'school bag', 'college bag', 'travel', 'basta'],
   backpack: ['bag', 'bags', 'backpack', 'backpacks', 'rucksack', 'laptop bag'],
-  shoes: ['shoe', 'shoes', 'sneaker', 'sneakers', 'footwear', 'running', 'walking', 'sports shoes', 'casual shoes'],
-  shoe: ['shoe', 'shoes', 'sneaker', 'sneakers', 'footwear', 'running', 'walking', 'sports shoes', 'casual shoes'],
+  shoes: ['shoe', 'shoes', 'sneaker', 'sneakers', 'footwear', 'running', 'walking', 'sports shoes', 'casual shoes', 'joota', 'jute'],
+  shoe: ['shoe', 'shoes', 'sneaker', 'sneakers', 'footwear', 'running', 'walking', 'sports shoes', 'casual shoes', 'joota'],
   sneaker: ['shoe', 'shoes', 'sneaker', 'sneakers', 'footwear', 'running', 'walking'],
   sneakers: ['shoe', 'shoes', 'sneaker', 'sneakers', 'footwear', 'running', 'walking'],
   headphone: ['headphone', 'headphones', 'earphone', 'earphones', 'earbuds', 'tws', 'airpods', 'neckband', 'audio', 'sound', 'boat', 'sony'],
@@ -18,15 +18,42 @@ const SYNONYM_MAP = {
   tshirt: ['tshirt', 't-shirt', 'shirt', 'shirts', 'tee', 'polo', 'hoodie', 'clothes', 'clothing', 'apparel', 'fashion'],
   shirt: ['tshirt', 't-shirt', 'shirt', 'shirts', 'tee', 'polo', 'formal shirt', 'casual shirt', 'clothes'],
   clothes: ['tshirt', 't-shirt', 'shirt', 'shirts', 'hoodie', 'apparel', 'clothing', 'fashion', 'wear'],
-  watch: ['watch', 'watches', 'smartwatch', 'smart watch', 'wrist watch', 'analog', 'digital', 'fastrack', 'noise', 'titan', 'casio'],
+  watch: ['watch', 'watches', 'smartwatch', 'smart watch', 'wrist watch', 'analog', 'digital', 'fastrack', 'noise', 'titan', 'casio', 'ghadi'],
   smartwatch: ['watch', 'watches', 'smartwatch', 'smart watch', 'calling watch', 'fitness'],
   laptop: ['laptop', 'laptops', 'macbook', 'computer', 'pc', 'notebook', 'hp', 'lenovo', 'asus', 'acer', 'dell', 'mac'],
   mac: ['mac', 'macbook', 'apple', 'laptop', 'air', 'm1', 'm2', 'pro'],
   mobile: ['mobile', 'mobiles', 'phone', 'phones', 'smartphone', 'iphone', '5g', 'android', 'oneplus', 'samsung'],
   phone: ['mobile', 'mobiles', 'phone', 'phones', 'smartphone', 'iphone', '5g', 'android'],
-  stationery: ['stationery', 'book', 'books', 'notebook', 'notes', 'pen', 'pens', 'calculator', 'desk', 'table', 'bottle', 'flask'],
-  book: ['book', 'books', 'notebook', 'spiral', 'notes', 'register', 'classmate', 'stationery'],
+  stationery: ['stationery', 'book', 'books', 'notebook', 'notes', 'pen', 'pens', 'calculator', 'desk', 'table', 'bottle', 'flask', 'kitab'],
+  book: ['book', 'books', 'notebook', 'spiral', 'notes', 'register', 'classmate', 'stationery', 'kitab'],
   pen: ['pen', 'pens', 'ball pen', 'gel pen', 'rollerball', 'parker', 'cello', 'stationery'],
+  cycle: ['cycle', 'bicycle', 'cycles', 'gear cycle', 'mtb', 'hero', 'hercules', 'firefox'],
+  bicycle: ['cycle', 'bicycle', 'cycles', 'gear cycle', 'mtb'],
+  camera: ['camera', 'cameras', 'dslr', 'dslr camera', 'action camera', 'canon', 'nikon', 'sony camera', 'lens', 'tripod', 'gopro'],
+  dslr: ['camera', 'cameras', 'dslr', 'canon', 'nikon'],
+  speaker: ['speaker', 'speakers', 'bluetooth speaker', 'soundbar', 'boat stone', 'jbl', 'home theatre'],
+  soundbar: ['speaker', 'speakers', 'soundbar', 'bluetooth speaker'],
+  keyboard: ['keyboard', 'keyboards', 'gaming keyboard', 'mechanical keyboard', 'wireless keyboard', 'logitech'],
+  mouse: ['mouse', 'wireless mouse', 'gaming mouse', 'optical mouse', 'logitech mouse'],
+  powerbank: ['powerbank', 'power bank', 'charger', 'portable charger', 'battery pack'],
+  charger: ['charger', 'chargers', 'fast charger', 'adapter', 'type-c charger', 'powerbank'],
+  cable: ['cable', 'cables', 'type c cable', 'charging cable', 'wire'],
+  trimmer: ['trimmer', 'trimmers', 'shaver', 'grooming', 'beard trimmer', 'philips trimmer'],
+  perfume: ['perfume', 'perfumes', 'deodorant', 'deo', 'scent', 'cologne', 'body spray', 'fog', 'wild stone'],
+  deo: ['perfume', 'perfumes', 'deodorant', 'deo', 'body spray'],
+  jacket: ['jacket', 'jackets', 'hoodie', 'hoodies', 'winter jacket', 'bomber jacket', 'sweatshirt'],
+  jeans: ['jeans', 'denim', 'pants', 'trousers', 'cargo', 'cargo pants'],
+  bottle: ['bottle', 'bottles', 'flask', 'water bottle', 'thermos', 'milton', 'shaker', 'dabba'],
+  flask: ['bottle', 'bottles', 'flask', 'thermos', 'insulated'],
+  fan: ['fan', 'fans', 'table fan', 'cooler', 'pankha'],
+  iron: ['iron', 'dry iron', 'steam iron', 'press'],
+  kettle: ['kettle', 'electric kettle', 'hot water kettle', 'tea kettle'],
+  sunglasses: ['sunglasses', 'shades', 'goggles', 'glasses', 'chashma'],
+  chashma: ['sunglasses', 'shades', 'goggles', 'glasses'],
+  joota: ['shoe', 'shoes', 'sneaker', 'sneakers', 'footwear'],
+  ghadi: ['watch', 'watches', 'smartwatch'],
+  basta: ['bag', 'bags', 'backpack'],
+  kitab: ['book', 'books', 'notebook'],
 };
 
 // 🛒 65+ Flipkart India Authentic Master Products (Actual Indian Market Prices)
@@ -1102,6 +1129,257 @@ const MASTER_PRODUCTS = [
   },
 ];
 
+// ⚡ In-memory cache for dynamically generated search products so getProductById can find them instantly
+const DYNAMIC_PRODUCTS_CACHE = new Map();
+
+// 🎨 Real category presets with authentic Flipkart branding, prices & high-res e-commerce images
+const CATEGORY_PRESETS = {
+  cycle: {
+    categoryName: 'Cycles & Fitness',
+    categorySlug: 'fitness',
+    images: [
+      'https://images.unsplash.com/photo-1485965120184-e220f721d03e?w=800&q=80',
+      'https://images.unsplash.com/photo-1532298229144-0ec0c57515c7?w=800&q=80',
+      'https://images.unsplash.com/photo-1507035895480-2b3156c31fc8?w=800&q=80',
+      'https://images.unsplash.com/photo-1576435728678-68d0fbf94e91?w=800&q=80',
+    ],
+    brands: ['Hero', 'Hercules', 'Firefox', 'Leader', 'Avon'],
+    basePrice: 5999,
+    mrp: 11999,
+  },
+  camera: {
+    categoryName: 'Cameras & Photography',
+    categorySlug: 'cameras',
+    images: [
+      'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=800&q=80',
+      'https://images.unsplash.com/photo-1502920917128-1aa500764cbd?w=800&q=80',
+      'https://images.unsplash.com/photo-1512790182412-b19e6d62bc39?w=800&q=80',
+      'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?w=800&q=80',
+    ],
+    brands: ['Canon', 'Sony', 'Nikon', 'GoPro', 'Fujifilm'],
+    basePrice: 28990,
+    mrp: 39990,
+  },
+  speaker: {
+    categoryName: 'Audio & Wearables',
+    categorySlug: 'audio',
+    images: [
+      'https://images.unsplash.com/photo-1545454675-3531b543be5d?w=800&q=80',
+      'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=800&q=80',
+      'https://images.unsplash.com/photo-1589003077984-894e133dabab?w=800&q=80',
+    ],
+    brands: ['boAt', 'JBL', 'Sony', 'Portronics', 'Mivi'],
+    basePrice: 1299,
+    mrp: 2999,
+  },
+  keyboard: {
+    categoryName: 'Computer Accessories',
+    categorySlug: 'accessories',
+    images: [
+      'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=800&q=80',
+      'https://images.unsplash.com/photo-1618384887929-16ec33fab9ef?w=800&q=80',
+    ],
+    brands: ['Logitech', 'Zebronics', 'Redgear', 'HP', 'Dell'],
+    basePrice: 899,
+    mrp: 1999,
+  },
+  mouse: {
+    categoryName: 'Computer Accessories',
+    categorySlug: 'accessories',
+    images: [
+      'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=800&q=80',
+      'https://images.unsplash.com/photo-1615663245857-ac93bb7c39e7?w=800&q=80',
+    ],
+    brands: ['Logitech', 'HP', 'Lenovo', 'Dell', 'Zebronics'],
+    basePrice: 499,
+    mrp: 1199,
+  },
+  perfume: {
+    categoryName: 'Fragrances & Grooming',
+    categorySlug: 'grooming',
+    images: [
+      'https://images.unsplash.com/photo-1523293182086-7651a899d37f?w=800&q=80',
+      'https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?w=800&q=80',
+    ],
+    brands: ['Wild Stone', 'Fogg', 'Denver', 'Bella Vita', 'Park Avenue'],
+    basePrice: 349,
+    mrp: 699,
+  },
+  trimmer: {
+    categoryName: 'Personal Grooming',
+    categorySlug: 'grooming',
+    images: [
+      'https://images.unsplash.com/photo-1621607512214-68297480165e?w=800&q=80',
+      'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=800&q=80',
+    ],
+    brands: ['Philips', 'Nova', 'Mi', 'Bombay Shaving Co', 'Havells'],
+    basePrice: 899,
+    mrp: 1795,
+  },
+  fan: {
+    categoryName: 'Hostel Appliances',
+    categorySlug: 'appliances',
+    images: [
+      'https://images.unsplash.com/photo-1618941716939-553df3c6c278?w=800&q=80',
+    ],
+    brands: ['Bajaj', 'Usha', 'Crompton', 'Orient'],
+    basePrice: 1299,
+    mrp: 2490,
+  },
+  iron: {
+    categoryName: 'Hostel Appliances',
+    categorySlug: 'appliances',
+    images: [
+      'https://images.unsplash.com/photo-1585659722983-3a675dabf23d?w=800&q=80',
+    ],
+    brands: ['Philips', 'Bajaj', 'Morphy Richards', 'Usha'],
+    basePrice: 699,
+    mrp: 1499,
+  },
+  kettle: {
+    categoryName: 'Hostel Appliances',
+    categorySlug: 'appliances',
+    images: [
+      'https://images.unsplash.com/photo-1594213114663-d94db9b17125?w=800&q=80',
+    ],
+    brands: ['Pigeon', 'Prestige', 'Havells', 'Milton'],
+    basePrice: 599,
+    mrp: 1295,
+  },
+  jacket: {
+    categoryName: 'Fashion & Apparel',
+    categorySlug: 'fashion',
+    images: [
+      'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=800&q=80',
+      'https://images.unsplash.com/photo-1544022613-e87ca75a784a?w=800&q=80',
+    ],
+    brands: ['Roadster', 'Puma', 'Fort Collins', 'Allen Solly'],
+    basePrice: 1199,
+    mrp: 2999,
+  },
+  jeans: {
+    categoryName: 'Fashion & Apparel',
+    categorySlug: 'fashion',
+    images: [
+      'https://images.unsplash.com/photo-1542272604-780c96856542?w=800&q=80',
+      'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?w=800&q=80',
+    ],
+    brands: ['Levi\'s', 'Spykar', 'Roadster', 'Flying Machine'],
+    basePrice: 999,
+    mrp: 2499,
+  },
+  sunglasses: {
+    categoryName: 'Fashion Accessories',
+    categorySlug: 'accessories',
+    images: [
+      'https://images.unsplash.com/photo-1511499767150-a48a237f0083?w=800&q=80',
+      'https://images.unsplash.com/photo-1572635196237-14b3f281503f?w=800&q=80',
+    ],
+    brands: ['Fastrack', 'Vincent Chase', 'Ray-Ban', 'Peter Jones'],
+    basePrice: 699,
+    mrp: 1999,
+  },
+  bottle: {
+    categoryName: 'Study & Stationery',
+    categorySlug: 'stationery',
+    images: [
+      'https://images.unsplash.com/photo-1602143407151-7111542de6e8?w=800&q=80',
+      'https://images.unsplash.com/photo-1523362628745-0c100150b504?w=800&q=80',
+    ],
+    brands: ['Milton', 'Cello', 'Borosil', 'NEXO Living'],
+    basePrice: 449,
+    mrp: 999,
+  },
+};
+
+const GENERIC_PRODUCT_IMAGES = [
+  'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=80',
+  'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80',
+  'https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=800&q=80',
+  'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=800&q=80',
+  'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?w=800&q=80',
+];
+
+// 🚀 Universal Dynamic Catalog Generator for Any Query
+function generateDynamicProducts(query) {
+  const cleanQuery = query.trim();
+  const lowerQuery = cleanQuery.toLowerCase();
+  
+  // Find matching preset key
+  let matchedKey = Object.keys(CATEGORY_PRESETS).find(
+    (k) => lowerQuery.includes(k) || k.includes(lowerQuery)
+  );
+  const preset = matchedKey ? CATEGORY_PRESETS[matchedKey] : null;
+
+  const results = [];
+  const count = 6;
+  const brandList = preset?.brands || ['NEXO Pro', 'Campus Elite', 'Prime Gear', 'Swift India', 'Urban Max', 'Apex'];
+  const imageList = preset?.images || GENERIC_PRODUCT_IMAGES;
+  const categoryName = preset?.categoryName || 'Campus & College Deals';
+  const categorySlug = preset?.categorySlug || 'general';
+
+  for (let i = 0; i < count; i++) {
+    const brand = brandList[i % brandList.length];
+    const image = imageList[i % imageList.length];
+    const baseSellingPrice = preset
+      ? Math.round(preset.basePrice * (1 + i * 0.18))
+      : Math.round(599 + i * 220);
+    const originalPrice = preset
+      ? Math.round(preset.mrp * (1 + i * 0.18))
+      : Math.round(baseSellingPrice * 1.85);
+    const studentPrice = Math.round(baseSellingPrice * 0.88);
+
+    const titleVariants = [
+      'Flipkart #1 Best Seller (Campus Edition)',
+      'High Performance All-Weather Series',
+      'Ultra Durable Daily College Series',
+      'Smart Edition with Quick Delivery',
+      'Heavy Duty Ergonomic Design',
+      'Premium Top Rated Edition'
+    ];
+
+    const capitalizedQuery = cleanQuery.charAt(0).toUpperCase() + cleanQuery.slice(1);
+    const title = `${brand} ${capitalizedQuery} - ${titleVariants[i % titleVariants.length]}`;
+    const cleanSlug = lowerQuery.replace(/[^a-z0-9]/g, '_');
+    const id = `dyn_${cleanSlug}_${i}`;
+
+    const prod = {
+      _id: id,
+      title,
+      description: `Flipkart Verified ${brand} ${cleanQuery} specially curated for college & hostel students. High durability, authentic warranty, and fast campus delivery.`,
+      brand,
+      tags: [lowerQuery, brand.toLowerCase(), categorySlug, 'student deal', 'flipkart assured'],
+      categoryName,
+      categorySlug,
+      originalPrice,
+      price: baseSellingPrice,
+      studentPrice,
+      image,
+      images: [
+        image,
+        imageList[(i + 1) % imageList.length],
+        imageList[(i + 2) % imageList.length],
+      ],
+      stock: 12 + i * 6,
+      rating: parseFloat((4.3 + (i % 5) * 0.1).toFixed(1)),
+      numReviews: 480 + i * 350,
+      isStudentDeal: true,
+      specifications: {
+        'In The Box': `1 Unit ${capitalizedQuery}, User Manual, Authentic Warranty Card`,
+        'Model Name': `${brand.toUpperCase()}-STU-${200 + i}`,
+        'Color': ['Classic Black', 'Navy Blue', 'Silver Grey', 'Matte Finish'][i % 4],
+        'Suitable For': 'College Students, Hostel Use, Daily Transit',
+        'Warranty': '1 Year Brand Manufacturer Warranty (Campus Replacement Covered)',
+      }
+    };
+
+    DYNAMIC_PRODUCTS_CACHE.set(id, prod);
+    results.push(prod);
+  }
+
+  return results;
+}
+
 // 🔍 Helper: Expand user query with synonyms
 function expandQueryWords(searchQuery) {
   const clean = searchQuery.trim().toLowerCase();
@@ -1191,6 +1469,12 @@ exports.getProducts = async (req, res) => {
         // Return true if ANY expanded synonym or search term matches this product
         return searchTerms.some((term) => haystack.includes(term));
       });
+
+      // 🌟 UNIVERSAL SEARCH ENGINE: Agar static catalog mein 0 results mile,
+      // toh Flipkart ke jaisa realistic high-quality matching products dynamically generate karo!
+      if (results.length === 0) {
+        results = generateDynamicProducts(search);
+      }
     }
 
     // 3. Sorting
@@ -1219,19 +1503,34 @@ exports.getProducts = async (req, res) => {
   }
 };
 
-// @desc    Get single product by ID
+// @desc    Get single product by ID (Flipkart Product Details Page)
 // @route   GET /api/products/:id
 exports.getProductById = async (req, res) => {
   try {
     const { id } = req.params;
 
-    // Check in Master Products first
+    // 1. Check in Master Products first
     const masterFound = MASTER_PRODUCTS.find((p) => p._id === id);
     if (masterFound) {
       return res.status(200).json({ success: true, product: masterFound });
     }
 
-    // Try DB
+    // 2. Check in Dynamic Products Cache
+    if (DYNAMIC_PRODUCTS_CACHE.has(id)) {
+      return res.status(200).json({ success: true, product: DYNAMIC_PRODUCTS_CACHE.get(id) });
+    }
+
+    // 3. If dynamic product ID pattern (dyn_query_index), regenerate if server restarted
+    if (typeof id === 'string' && id.startsWith('dyn_')) {
+      const parts = id.split('_');
+      const queryPart = parts[1] || 'Product';
+      generateDynamicProducts(queryPart);
+      if (DYNAMIC_PRODUCTS_CACHE.has(id)) {
+        return res.status(200).json({ success: true, product: DYNAMIC_PRODUCTS_CACHE.get(id) });
+      }
+    }
+
+    // 4. Try MongoDB
     try {
       const p = await Product.findById(id);
       if (p) {
