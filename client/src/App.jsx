@@ -10,6 +10,7 @@ import AdminDashboard from './pages/admin/AdminDashboard';
 import Checkout from './pages/Checkout';
 import MyOrders from './pages/MyOrders';
 import ProductDetails from './pages/ProductDetails';
+import SearchResults from './pages/SearchResults';
 
 function App() {
   return (
@@ -22,6 +23,9 @@ function App() {
 
             {/* 2. Flipkart-Style Product Details Page (PDP) */}
             <Route path="/product/:id" element={<ProductDetails />} />
+
+            {/* Smart Search Results Page */}
+            <Route path="/search" element={<SearchResults />} />
 
             {/* 3. Authentication (Login / Register) */}
             <Route path="/login" element={<Auth />} />

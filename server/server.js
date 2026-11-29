@@ -51,7 +51,12 @@ app.use('/api/coupons', couponRoutes);
 const orderRoutes = require('./routes/orderRoutes');
 app.use('/api/orders', orderRoutes);
 
+// Smart Search Routes (Meilisearch + NLP Price Parser + Live Autocomplete)
+const searchRoutes = require('./routes/searchRoutes');
+app.use('/api/search', searchRoutes);
+
 // Database Connection (Async - Will not crash server if disconnected)
+const { initMeilisearchIndex } = require('./config/meilisearch');
 const connectDB = async () => {
   if (!process.env.MONGO_URI) {
     console.log('ℹ️ MONGO_URI not provided. Running in standalone mode.');
@@ -60,6 +65,8 @@ const connectDB = async () => {
   try {
     await mongoose.connect(process.env.MONGO_URI);
     console.log('✅ MongoDB connected successfully!');
+    // Initialize Meilisearch index in background
+    initMeilisearchIndex().catch(() => {});
   } catch (err) {
     console.log('⚠️ MongoDB not connected yet:', err.message);
     console.log('👉 Server will still run. Set up MongoDB Atlas or local MongoDB to connect DB.');

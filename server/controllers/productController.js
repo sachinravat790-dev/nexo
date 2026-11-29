@@ -198,6 +198,23 @@ const MASTER_PRODUCTS = [
 
   // ================= 2. FOOTWEAR & SHOES (8 REAL FLIPKART PRODUCTS) =================
   {
+    _id: 'shoe_nike_revolution6',
+    title: "Nike Men's Revolution 6 Next Nature Road Running Shoes",
+    description: 'Plush mesh cushioning along the collar, foam midsole delivering a softer ride, computer-generated outsole with natural piston effect.',
+    brand: 'Nike',
+    tags: ['shoe', 'shoes', 'sneaker', 'sneakers', 'nike', 'nike shoes', 'running shoes', 'sports'],
+    categoryName: 'Footwear & Shoes',
+    categorySlug: 'shoes',
+    originalPrice: 3995,
+    price: 2795,
+    studentPrice: 2495,
+    image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800&q=80',
+    stock: 24,
+    rating: 4.6,
+    numReviews: 4800,
+    isStudentDeal: true,
+  },
+  {
     _id: 'shoe_asian_wonder13',
     title: "Asian Men's Wonder-13 Mesh Lightweight Running & Walking Shoes",
     description: 'Flipkart #1 Best Seller. Breathable air-mesh upper, EVA shock-absorbing sole, all-day college comfort.',
@@ -875,7 +892,7 @@ const MASTER_PRODUCTS = [
     title: 'Apple iPhone 13 (128GB - Midnight)',
     description: 'A15 Bionic chip, Super Retina XDR OLED display, Cinematic mode 1080p 30fps recording, ceramic shield protection.',
     brand: 'Apple',
-    tags: ['mobile', 'mobiles', 'phone', 'phones', 'iphone', 'apple', 'iphone 13'],
+    tags: ['mobile', 'mobiles', 'phone', 'phones', 'iphone', 'apple', 'iphone 13', 'smart phone'],
     categoryName: 'Mobiles & Accessories',
     categorySlug: 'mobiles',
     originalPrice: 59900,
@@ -885,6 +902,40 @@ const MASTER_PRODUCTS = [
     stock: 12,
     rating: 4.8,
     numReviews: 14500,
+    isStudentDeal: true,
+  },
+  {
+    _id: 'mob_iphone_15',
+    title: 'Apple iPhone 15 (128GB - Black)',
+    description: 'Dynamic Island, 48MP main camera with 2x Telephoto, A16 Bionic chip, USB-C connectivity, and durable color-infused glass design.',
+    brand: 'Apple',
+    tags: ['mobile', 'mobiles', 'phone', 'phones', 'iphone', 'iphone 15', 'apple', 'smart phone', '5g phone'],
+    categoryName: 'Mobiles & Accessories',
+    categorySlug: 'mobiles',
+    originalPrice: 79900,
+    price: 69999,
+    studentPrice: 66999,
+    image: 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800&q=80',
+    stock: 18,
+    rating: 4.9,
+    numReviews: 9200,
+    isStudentDeal: true,
+  },
+  {
+    _id: 'mob_redmi_note_13_pro',
+    title: 'Redmi Note 13 Pro 5G (Midnight Black, 8GB RAM / 256GB Storage)',
+    description: '200MP ultra-clear camera with OIS, 1.5K 120Hz AMOLED display, Snapdragon 7s Gen 2 processor, and 67W turbo charge.',
+    brand: 'Redmi',
+    tags: ['mobile', 'mobiles', 'phone', 'phones', 'redmi', 'redmi note 13', 'redmi note 13 pro', '5g', 'smart phone'],
+    categoryName: 'Mobiles & Accessories',
+    categorySlug: 'mobiles',
+    originalPrice: 28999,
+    price: 24999,
+    studentPrice: 22999,
+    image: 'https://images.unsplash.com/photo-1565849904461-04a58ad377e0?w=800&q=80',
+    stock: 25,
+    rating: 4.5,
+    numReviews: 6100,
     isStudentDeal: true,
   },
   {
@@ -2166,3 +2217,5 @@ exports.createProduct = async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 };
+
+exports.MASTER_PRODUCTS = MASTER_PRODUCTS;

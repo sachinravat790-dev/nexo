@@ -3,3 +3,7 @@ node_modules/
 dist/
 uploads/
 .DS_Store
+server/meilisearch
+server/meili_data/
+meili_data/
+

@@ -38,7 +38,31 @@ const productSchema = new mongoose.Schema(
     category: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Category',
-      required: true,
+      required: false,
+    },
+    categoryName: {
+      type: String,
+      default: 'General',
+    },
+    categorySlug: {
+      type: String,
+      default: 'general',
+    },
+    subcategory: {
+      type: String,
+      default: '',
+    },
+    modelName: {
+      type: String,
+      default: '',
+    },
+    color: {
+      type: String,
+      default: '',
+    },
+    specifications: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
     },
     image: {
       type: String,
@@ -52,6 +76,10 @@ const productSchema = new mongoose.Schema(
     stock: {
       type: Number,
       default: 10,
+    },
+    inStock: {
+      type: Boolean,
+      default: true,
     },
     rating: {
       type: Number,
@@ -69,7 +97,38 @@ const productSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Fast text search index on title, description, brand & tags
-productSchema.index({ title: 'text', description: 'text', brand: 'text' });
+// Fast text search index on title, description, brand, categoryName & tags for fallback
+productSchema.index({
+  title: 'text',
+  description: 'text',
+  brand: 'text',
+  categoryName: 'text',
+  modelName: 'text',
+  tags: 'text',
+});
+
+// ⚡ Automatically sync all product changes to Meilisearch in real time
+productSchema.post('save', function (doc) {
+  try {
+    const syncService = require('../services/syncService');
+    syncService.syncProduct(doc);
+  } catch (e) {}
+});
+
+productSchema.post('findOneAndDelete', function (doc) {
+  if (doc) {
+    try {
+      const syncService = require('../services/syncService');
+      syncService.syncProductDelete(doc._id);
+    } catch (e) {}
+  }
+});
+
+productSchema.post('deleteOne', { document: true, query: false }, function () {
+  try {
+    const syncService = require('../services/syncService');
+    syncService.syncProductDelete(this._id);
+  } catch (e) {}
+});
 
 module.exports = mongoose.model('Product', productSchema);

@@ -36,6 +36,13 @@ const userSchema = new mongoose.Schema(
       },
       verifiedAt: { type: Date, default: null },
     },
+    // User search history
+    recentSearches: [
+      {
+        type: String,
+        trim: true,
+      },
+    ],
   },
   {
     timestamps: true, // Automatically adds createdAt and updatedAt
