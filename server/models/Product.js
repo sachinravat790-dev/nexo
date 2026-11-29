@@ -115,6 +115,24 @@ productSchema.post('save', function (doc) {
   } catch (e) {}
 });
 
+productSchema.post('findOneAndUpdate', function (doc) {
+  if (doc) {
+    try {
+      const syncService = require('../services/syncService');
+      syncService.syncProduct(doc);
+    } catch (e) {}
+  }
+});
+
+productSchema.post('insertMany', function (docs) {
+  if (docs && docs.length > 0) {
+    try {
+      const syncService = require('../services/syncService');
+      syncService.syncBatch(docs);
+    } catch (e) {}
+  }
+});
+
 productSchema.post('findOneAndDelete', function (doc) {
   if (doc) {
     try {
