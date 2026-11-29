@@ -1,30 +1,59 @@
 import { useState, useRef, useEffect } from 'react';
-import { Search, MapPin, ShoppingCart, Menu, GraduationCap, ChevronDown, LogOut, ArrowUpRight, Sparkles } from 'lucide-react';
+import { Search, MapPin, ShoppingCart, Menu, GraduationCap, ChevronDown, LogOut, ArrowUpRight, Sparkles, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 
 const POPULAR_SEARCHES = [
-  { label: 'MacBook Air M2', query: 'mac' },
+  { label: 'Hero & Firefox Cycles', query: 'cycle' },
+  { label: 'Canon DSLR & 4K Cameras', query: 'camera' },
+  { label: 'boAt Rockerz & JBL Speakers', query: 'speaker' },
+  { label: 'Bajaj Table Fans & Coolers', query: 'fan' },
+  { label: 'Philips & Pigeon Kettles', query: 'kettle' },
+  { label: 'Philips Beard Trimmers', query: 'trimmer' },
+  { label: 'Wild Stone Luxury Perfumes', query: 'perfume' },
+  { label: 'SG Cricket Bats & Sports', query: 'cricket' },
+  { label: 'Redgear Mechanical Keyboards', query: 'keyboard' },
+  { label: 'Logitech Wireless Mouse', query: 'mouse' },
+  { label: 'Mi 20000mAh Powerbanks', query: 'powerbank' },
+  { label: 'MacBook Air M1 & M2', query: 'mac' },
   { label: 'College Backpack Bags', query: 'bag' },
-  { label: 'boAt Rockerz Headphones', query: 'headphone' },
-  { label: 'Sony WH-1000XM5 ANC', query: 'sony' },
   { label: 'Puma & Nike College Shoes', query: 'shoes' },
-  { label: 'Noise Smartwatch', query: 'watch' },
+  { label: 'Noise & Fastrack Smartwatches', query: 'watch' },
   { label: 'Classmate Notebooks & Notes', query: 'notes' },
   { label: 'Milton Insulated Thermal Flask', query: 'bottle' },
-  { label: 'Apple iPhone 15', query: 'iphone' },
-  { label: 'Logitech Wireless Mouse', query: 'mouse' },
-  { label: 'College Fleece Hoodie', query: 'hoodie' },
+  { label: 'Apple iPhone 13 & 15', query: 'iphone' },
+  { label: "Levi's Denim Jeans", query: 'jeans' },
+  { label: 'Roadster Bomber Jackets', query: 'jacket' },
+  { label: 'Campus Fleece Hoodies', query: 'hoodie' },
 ];
 
 export default function Navbar({ onSearch }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout } = useAuth();
   const { totalItems, setIsCartOpen } = useCart();
   const [searchInput, setSearchInput] = useState('');
   const [isFocused, setIsFocused] = useState(false);
   const searchContainerRef = useRef(null);
+
+  // Sync with URL query parameter
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const searchFromUrl = params.get('search');
+    if (searchFromUrl) {
+      setSearchInput(searchFromUrl);
+    }
+  }, [location.search]);
+
+  // ⚡ Live Debounced Search (200ms) as the user types
+  useEffect(() => {
+    if (!onSearch) return;
+    const timer = setTimeout(() => {
+      onSearch(searchInput.trim());
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -40,13 +69,11 @@ export default function Navbar({ onSearch }) {
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     setIsFocused(false);
-    if (!searchInput.trim()) return;
-
+    const query = searchInput.trim();
     if (onSearch) {
-      onSearch(searchInput.trim());
-    } else {
-      navigate(`/?search=${encodeURIComponent(searchInput.trim())}`);
+      onSearch(query);
     }
+    navigate(query ? `/?search=${encodeURIComponent(query)}` : '/');
   };
 
   const handleSelectSuggestion = (query) => {
@@ -54,9 +81,16 @@ export default function Navbar({ onSearch }) {
     setIsFocused(false);
     if (onSearch) {
       onSearch(query);
-    } else {
-      navigate(`/?search=${encodeURIComponent(query)}`);
     }
+    navigate(`/?search=${encodeURIComponent(query)}`);
+  };
+
+  const handleClear = () => {
+    setSearchInput('');
+    if (onSearch) {
+      onSearch('');
+    }
+    navigate('/');
   };
 
   // Filter suggestions based on input
@@ -65,11 +99,11 @@ export default function Navbar({ onSearch }) {
         s.label.toLowerCase().includes(searchInput.toLowerCase()) ||
         s.query.toLowerCase().includes(searchInput.toLowerCase())
       )
-    : POPULAR_SEARCHES.slice(0, 6);
+    : POPULAR_SEARCHES.slice(0, 8);
 
   return (
     <header style={{ width: '100%', position: 'sticky', top: 0, zIndex: 100 }}>
-      {/* 1. Main Amazon Top Navy Bar */}
+      {/* 1. Main Flipkart/Amazon Navy Bar */}
       <div style={{
         backgroundColor: '#131921',
         padding: '10px 18px',
@@ -94,7 +128,7 @@ export default function Navbar({ onSearch }) {
           </div>
         </div>
 
-        {/* Amazon-Style Wide Search Bar with Live Suggestion Dropdown */}
+        {/* Wide Flipkart Search Bar with Live Suggestions & Quick Clear */}
         <div ref={searchContainerRef} style={{ flex: 1, position: 'relative' }}>
           <form
             onSubmit={handleSearchSubmit}
@@ -103,8 +137,10 @@ export default function Navbar({ onSearch }) {
               height: '40px',
               borderRadius: '6px',
               overflow: 'hidden',
+              backgroundColor: '#FFFFFF',
               boxShadow: isFocused ? '0 0 0 3px #FF9900' : 'none',
-              transition: 'box-shadow 0.2s'
+              transition: 'box-shadow 0.2s',
+              alignItems: 'center'
             }}
           >
             <div style={{
@@ -116,7 +152,8 @@ export default function Navbar({ onSearch }) {
               alignItems: 'center',
               gap: '4px',
               borderRight: '1px solid #CCC',
-              cursor: 'pointer'
+              cursor: 'pointer',
+              height: '100%'
             }}>
               <span>All</span>
               <ChevronDown size={14} />
@@ -124,7 +161,7 @@ export default function Navbar({ onSearch }) {
 
             <input
               type="text"
-              placeholder="Search NEXO for Laptops, boAt, Bags, Shoes, iPhone, Watch..."
+              placeholder="Search NEXO for Cycles, Cameras, boAt, Shoes, Laptops, Fans, Trimmers, Bags..."
               value={searchInput}
               onFocus={() => setIsFocused(true)}
               onChange={(e) => setSearchInput(e.target.value)}
@@ -133,9 +170,31 @@ export default function Navbar({ onSearch }) {
                 padding: '0 14px',
                 border: 'none',
                 outline: 'none',
-                fontSize: '0.95rem'
+                fontSize: '0.95rem',
+                color: '#0F172A',
+                height: '100%'
               }}
             />
+
+            {/* Quick Clear Icon if input has text */}
+            {searchInput && (
+              <button
+                type="button"
+                onClick={handleClear}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: '0 8px',
+                  cursor: 'pointer',
+                  color: '#94A3B8',
+                  display: 'flex',
+                  alignItems: 'center'
+                }}
+                title="Clear Search"
+              >
+                <X size={16} />
+              </button>
+            )}
 
             <button
               type="submit"
@@ -143,6 +202,7 @@ export default function Navbar({ onSearch }) {
                 backgroundColor: '#FEBD69',
                 border: 'none',
                 width: '45px',
+                height: '100%',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -154,7 +214,7 @@ export default function Navbar({ onSearch }) {
             </button>
           </form>
 
-          {/* Flipkart / Amazon Live Auto-Suggest Dropdown */}
+          {/* Flipkart Live Auto-Suggest Dropdown */}
           {isFocused && (
             <div style={{
               position: 'absolute',
@@ -181,53 +241,55 @@ export default function Navbar({ onSearch }) {
                 gap: '6px'
               }}>
                 <Sparkles size={13} color="#FF9900" />
-                <span>POPULAR CAMPUS SEARCHES</span>
+                <span>FLIPKART CAMPUS TRENDING SEARCHES</span>
               </div>
 
-              <div style={{ padding: '6px 0' }}>
-                {filteredSuggestions.length > 0 ? (
-                  filteredSuggestions.map((item, idx) => (
-                    <div
-                      key={idx}
-                      onClick={() => handleSelectSuggestion(item.query)}
-                      style={{
-                        padding: '10px 16px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        cursor: 'pointer',
-                        fontSize: '0.9rem',
-                        color: '#0F172A',
-                        transition: 'background 0.15s'
-                      }}
-                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#F1F5F9')}
-                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <Search size={15} color="#94A3B8" />
-                        <span style={{ fontWeight: '600' }}>{item.label}</span>
-                      </div>
-                      <ArrowUpRight size={14} color="#CBD5E1" />
-                    </div>
-                  ))
-                ) : (
+              <div style={{ padding: '6px 0', maxHeight: '360px', overflowY: 'auto' }}>
+                {searchInput.trim() && (
                   <div
-                    onClick={() => handleSelectSuggestion(searchInput)}
+                    onClick={() => handleSelectSuggestion(searchInput.trim())}
                     style={{
-                      padding: '12px 16px',
+                      padding: '10px 16px',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '8px',
+                      gap: '10px',
                       cursor: 'pointer',
-                      fontSize: '0.9rem',
+                      fontSize: '0.92rem',
                       color: '#4F46E5',
-                      fontWeight: '700'
+                      fontWeight: '700',
+                      backgroundColor: '#EEF2FF',
+                      borderBottom: '1px solid #E0E7FF'
                     }}
                   >
-                    <Search size={16} />
-                    <span>Search for "{searchInput}" across entire store...</span>
+                    <Search size={16} color="#4F46E5" />
+                    <span>Search for "{searchInput.trim()}" across all products...</span>
                   </div>
                 )}
+
+                {filteredSuggestions.map((item, idx) => (
+                  <div
+                    key={idx}
+                    onClick={() => handleSelectSuggestion(item.query)}
+                    style={{
+                      padding: '9px 16px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      cursor: 'pointer',
+                      fontSize: '0.88rem',
+                      color: '#0F172A',
+                      transition: 'background 0.15s'
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#F1F5F9')}
+                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <Search size={14} color="#94A3B8" />
+                      <span style={{ fontWeight: '500' }}>{item.label}</span>
+                    </div>
+                    <ArrowUpRight size={14} color="#CBD5E1" />
+                  </div>
+                ))}
               </div>
             </div>
           )}

@@ -15,7 +15,11 @@ import {
   Footprints,
   Shirt,
   Watch,
-  Smartphone
+  Smartphone,
+  Bike,
+  Camera,
+  Zap,
+  Activity
 } from 'lucide-react';
 
 export default function Home() {
@@ -30,7 +34,7 @@ export default function Home() {
     const params = new URLSearchParams();
     if (query) params.append('search', query);
     if (category && category !== 'All') params.append('category', category);
-    params.append('limit', '100'); // Saare 65+ Flipkart products load honge
+    params.append('limit', '150'); // Saare 104+ Flipkart master products load honge
 
     apiClient
       .get(`/products?${params.toString()}`)
@@ -79,26 +83,37 @@ export default function Home() {
   // Flipkart Departments Category Pills
   const categories = [
     { name: 'All', icon: <Sparkles size={15} /> },
-    { name: 'Bags & Backpacks', icon: <ShoppingBag size={15} /> },
-    { name: 'Footwear & Shoes', icon: <Footprints size={15} /> },
+    { name: 'Cycles & Fitness', icon: <Bike size={15} /> },
+    { name: 'Cameras & Photography', icon: <Camera size={15} /> },
+    { name: 'Hostel Appliances', icon: <Zap size={15} /> },
+    { name: 'Personal Grooming', icon: <Sparkles size={15} /> },
+    { name: 'Sports & Fitness', icon: <Activity size={15} /> },
     { name: 'Audio & Wearables', icon: <Headphones size={15} /> },
-    { name: 'Fashion & Apparel', icon: <Shirt size={15} /> },
-    { name: 'Watches & Wearables', icon: <Watch size={15} /> },
     { name: 'Laptops', icon: <Laptop size={15} /> },
     { name: 'Mobiles & Accessories', icon: <Smartphone size={15} /> },
+    { name: 'Footwear & Shoes', icon: <Footprints size={15} /> },
+    { name: 'Bags & Backpacks', icon: <ShoppingBag size={15} /> },
+    { name: 'Fashion & Apparel', icon: <Shirt size={15} /> },
+    { name: 'Watches & Wearables', icon: <Watch size={15} /> },
     { name: 'Study & Stationery', icon: <BookOpen size={15} /> },
   ];
 
   // Quick Trending Search Tags (Flipkart Style)
   const quickSearches = [
+    { label: '🚲 Cycles', term: 'cycle' },
+    { label: '📷 Cameras', term: 'camera' },
     { label: '🎒 Bags', term: 'bag' },
     { label: '👟 Shoes', term: 'shoes' },
-    { label: '🎧 boAt Audio', term: 'boat' },
-    { label: '👕 T-Shirts', term: 'tshirt' },
-    { label: '⌚ Smartwatches', term: 'watch' },
+    { label: '🎧 boAt & Speakers', term: 'speaker' },
+    { label: '🪒 Trimmers', term: 'trimmer' },
+    { label: '⚡ Fans & Kettles', term: 'fan' },
+    { label: '🏏 Cricket & Gym', term: 'cricket' },
     { label: '💻 Laptops', term: 'laptop' },
     { label: '📱 Mobiles', term: 'phone' },
-    { label: '📚 Notebooks', term: 'stationery' },
+    { label: '⌚ Smartwatches', term: 'watch' },
+    { label: '👖 Jeans & Jackets', term: 'jeans' },
+    { label: '📚 Notebooks & Bottles', term: 'stationery' },
+    { label: '✨ All Deals', term: 'all' },
   ];
 
   return (
