@@ -1,5 +1,6 @@
 const Supplier = require('../models/Supplier');
 const importService = require('./importService');
+const flipkartAffiliateService = require('./flipkartAffiliateService');
 
 class SupplierSyncService {
   /**
@@ -10,6 +11,20 @@ class SupplierSyncService {
     const supplier = await Supplier.findById(supplierId);
     if (!supplier) {
       throw new Error('Supplier record not found');
+    }
+
+    if (supplier.code === 'FLIPKART_AFFILIATE_API') {
+      const verify = await flipkartAffiliateService.verifyCredentials();
+      if (!verify.valid) {
+        return {
+          success: false,
+          status: verify.status,
+          missingEnvVars: verify.missingEnvVars || ['FLIPKART_AFFILIATE_ID', 'FLIPKART_AFFILIATE_TOKEN'],
+          message: verify.message,
+          supplier: await Supplier.findById(supplierId),
+        };
+      }
+      return flipkartAffiliateService.runDeltaSync({ userId });
     }
 
     if (supplier.providerType === 'manual_import') {

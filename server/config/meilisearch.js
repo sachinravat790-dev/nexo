@@ -222,6 +222,8 @@ function formatProductForIndex(p) {
     warrantyInfo: p.warrantyInfo || '',
     deliveryInfo: p.deliveryInfo || '',
     sourceProvider: p.sourceProvider || 'manual_admin',
+    flipkartProductId: p.flipkartProductId || '',
+    affiliateUrl: p.affiliateUrl || '',
     isStudentDeal: Boolean(p.isStudentDeal),
     isActive: p.isActive !== false,
     createdAt: p.createdAt ? new Date(p.createdAt).getTime() : Date.now(),

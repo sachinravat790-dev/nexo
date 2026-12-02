@@ -75,6 +75,20 @@ const supplierSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: {},
     },
+    // Per-category feed tracking (for Flipkart get/deltaGet URLs & validTill expiry)
+    categoryFeedStates: [
+      {
+        categoryKey: { type: String },
+        categoryName: { type: String },
+        variantVersion: { type: String, default: 'v1.1.0' },
+        getUrl: { type: String, default: '' },
+        deltaGetUrl: { type: String, default: '' },
+        validTill: { type: Date, default: null },
+        lastFullSyncAt: { type: Date, default: null },
+        lastDeltaSyncAt: { type: Date, default: null },
+        lastImportedCount: { type: Number, default: 0 },
+      },
+    ],
   },
   { timestamps: true }
 );

@@ -10,6 +10,7 @@ const Inventory = require('../models/Inventory');
 const ImportJob = require('../models/ImportJob');
 const importService = require('../services/importService');
 const supplierSyncService = require('../services/supplierSyncService');
+const flipkartAffiliateService = require('../services/flipkartAffiliateService');
 const meilisearchService = require('../services/meilisearchService');
 const { meiliClient, INDEX_NAME, initMeilisearchIndex } = require('../config/meilisearch');
 
@@ -545,6 +546,57 @@ exports.reindexAllToMeilisearch = async (req, res) => {
       totalMongoProducts: allProducts.length,
       meilisearchDocuments: stats.numberOfDocuments,
     });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ======================= 6. FLIPKART AFFILIATE PRODUCT FEED API =======================
+
+exports.verifyFlipkartCredentials = async (req, res) => {
+  try {
+    const result = await flipkartAffiliateService.verifyCredentials();
+    return res.status(result.valid ? 200 : 400).json({
+      success: result.valid,
+      ...result,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.getFlipkartCategories = async (req, res) => {
+  try {
+    const result = await flipkartAffiliateService.fetchCategoryListing();
+    return res.status(result.success ? 200 : 400).json(result);
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.importFlipkartCategory = async (req, res) => {
+  try {
+    const { categoryKey } = req.params;
+    const { mode = 'full', maxPages = 100 } = req.body || {};
+    const result = await flipkartAffiliateService.importCategoryFeed(categoryKey, {
+      mode,
+      maxPages: Number(maxPages) || 100,
+      userId: req.user?._id || null,
+    });
+    return res.status(result.success ? 200 : 400).json(result);
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.runFlipkartDeltaSync = async (req, res) => {
+  try {
+    const { categories = [] } = req.body || {};
+    const result = await flipkartAffiliateService.runDeltaSync({
+      categories,
+      userId: req.user?._id || null,
+    });
+    return res.status(result.success ? 200 : 400).json(result);
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }

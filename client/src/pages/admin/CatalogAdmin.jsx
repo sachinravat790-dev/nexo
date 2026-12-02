@@ -111,6 +111,10 @@ export default function CatalogAdmin() {
     apiEndpoint: '',
     feedFormat: 'json',
   });
+  const [flipkartVerifyStatus, setFlipkartVerifyStatus] = useState(null);
+  const [flipkartCategories, setFlipkartCategories] = useState([]);
+  const [loadingFlipkart, setLoadingFlipkart] = useState(false);
+  const [importingFlipkartCat, setImportingFlipkartCat] = useState(null);
   const [bannerMsg, setBannerMsg] = useState(null);
 
   const notify = (type, text) => {
@@ -512,6 +516,57 @@ export default function CatalogAdmin() {
       fetchOverviewAndCategories();
     } catch (err) {
       notify('error', err.response?.data?.message || 'Failed to add supplier');
+    }
+  };
+
+  const handleVerifyFlipkart = async () => {
+    setLoadingFlipkart(true);
+    try {
+      const res = await apiClient.get('/admin/catalog/flipkart/verify');
+      setFlipkartVerifyStatus(res.data);
+      notify(res.data?.valid ? 'success' : 'error', res.data?.message || 'Checked credentials');
+      fetchOverviewAndCategories();
+    } catch (err) {
+      const errData = err.response?.data || { valid: false, message: err.message };
+      setFlipkartVerifyStatus(errData);
+      notify('error', errData.message);
+    } finally {
+      setLoadingFlipkart(false);
+    }
+  };
+
+  const handleFetchFlipkartCategories = async () => {
+    setLoadingFlipkart(true);
+    try {
+      const res = await apiClient.get('/admin/catalog/flipkart/categories');
+      if (res.data?.success) {
+        setFlipkartCategories(res.data.categories || []);
+        notify('success', `Fetched ${res.data.totalCategories} live Flipkart Affiliate categories.`);
+      }
+    } catch (err) {
+      notify('error', err.response?.data?.message || 'Could not load Flipkart categories');
+    } finally {
+      setLoadingFlipkart(false);
+    }
+  };
+
+  const handleImportFlipkartCategory = async (categoryKey, mode = 'full') => {
+    setImportingFlipkartCat(`${categoryKey}:${mode}`);
+    try {
+      const res = await apiClient.post(`/admin/catalog/flipkart/import/${encodeURIComponent(categoryKey)}`, {
+        mode,
+        maxPages: 100,
+      });
+      if (res.data?.success) {
+        notify('success', `Flipkart ${mode} sync (${categoryKey}): imported ${res.data.fetchedCount} items across ${res.data.pagesFetched} page(s).`);
+        fetchImportJobs();
+        fetchOverviewAndCategories();
+        fetchProducts(1, '', 'All');
+      }
+    } catch (err) {
+      notify('error', err.response?.data?.message || 'Flipkart import failed');
+    } finally {
+      setImportingFlipkartCat(null);
     }
   };
 
@@ -1223,6 +1278,104 @@ export default function CatalogAdmin() {
                   </div>
                 ))}
               </div>
+            </div>
+
+            {/* Flipkart Affiliate Official Feed Console */}
+            <div style={{ backgroundColor: '#FFF', padding: '20px', borderRadius: '12px', border: '1px solid #BFDBFE', gridColumn: 'span 3' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: '800', color: '#1E3A8A' }}>
+                    Flipkart Affiliate Product Feed API (v1.1.0 / Delta Sync)
+                  </h3>
+                  <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#475569' }}>
+                    Requires <code>FLIPKART_AFFILIATE_ID</code> and <code>FLIPKART_AFFILIATE_TOKEN</code> in <code>server/.env</code>. Supports full <code>nextUrl</code> pagination, <code>validTill</code> expiry refresh, and <code>deltaGet</code> incremental updates.
+                  </p>
+                </div>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    onClick={handleVerifyFlipkart}
+                    disabled={loadingFlipkart}
+                    style={{ backgroundColor: '#0F172A', color: '#FFF', border: 'none', padding: '8px 14px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: '700', cursor: 'pointer' }}
+                  >
+                    {loadingFlipkart ? 'Checking...' : 'Verify Credentials'}
+                  </button>
+                  <button
+                    onClick={handleFetchFlipkartCategories}
+                    disabled={loadingFlipkart}
+                    style={{ backgroundColor: '#2874F0', color: '#FFF', border: 'none', padding: '8px 14px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: '700', cursor: 'pointer' }}
+                  >
+                    Fetch Flipkart Categories
+                  </button>
+                </div>
+              </div>
+
+              {flipkartVerifyStatus && (
+                <div
+                  style={{
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    marginBottom: '12px',
+                    backgroundColor: flipkartVerifyStatus.valid ? '#ECFDF5' : '#FEF2F2',
+                    border: `1px solid ${flipkartVerifyStatus.valid ? '#A7F3D0' : '#FECACA'}`,
+                    color: flipkartVerifyStatus.valid ? '#065F46' : '#991B1B',
+                    fontSize: '0.82rem',
+                    fontWeight: '600',
+                  }}
+                >
+                  {flipkartVerifyStatus.message}
+                  {flipkartVerifyStatus.missingEnvVars?.length > 0 && (
+                    <div style={{ marginTop: '4px', fontFamily: 'monospace', fontSize: '0.76rem' }}>
+                      Add to server/.env: {flipkartVerifyStatus.missingEnvVars.join('=... , ')}=...
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {flipkartCategories.length > 0 && (
+                <div style={{ maxHeight: '280px', overflowY: 'auto', border: '1px solid #E2E8F0', borderRadius: '8px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem', textAlign: 'left' }}>
+                    <thead style={{ backgroundColor: '#F8FAFC', color: '#475569' }}>
+                      <tr>
+                        <th style={{ padding: '8px 12px' }}>Flipkart Category</th>
+                        <th style={{ padding: '8px 12px' }}>Version</th>
+                        <th style={{ padding: '8px 12px' }}>Feed Expiry</th>
+                        <th style={{ padding: '8px 12px', textAlign: 'right' }}>Import Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {flipkartCategories.map((fc) => (
+                        <tr key={fc.categoryKey} style={{ borderTop: '1px solid #F1F5F9' }}>
+                          <td style={{ padding: '8px 12px', fontWeight: '700' }}>
+                            {fc.categoryName} <span style={{ color: '#94A3B8', fontFamily: 'monospace', fontSize: '0.72rem' }}>({fc.categoryKey})</span>
+                          </td>
+                          <td style={{ padding: '8px 12px' }}>{fc.variantVersion}</td>
+                          <td style={{ padding: '8px 12px', color: '#64748B' }}>
+                            {fc.validTill ? new Date(fc.validTill).toLocaleString('en-IN') : 'N/A'}
+                          </td>
+                          <td style={{ padding: '8px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                            <button
+                              onClick={() => handleImportFlipkartCategory(fc.categoryKey, 'full')}
+                              disabled={Boolean(importingFlipkartCat)}
+                              style={{ marginRight: '6px', backgroundColor: '#2874F0', color: '#FFF', border: 'none', padding: '5px 10px', borderRadius: '4px', fontSize: '0.74rem', fontWeight: '700', cursor: 'pointer' }}
+                            >
+                              {importingFlipkartCat === `${fc.categoryKey}:full` ? 'Importing...' : 'Import Full Feed'}
+                            </button>
+                            {fc.deltaGetUrl && (
+                              <button
+                                onClick={() => handleImportFlipkartCategory(fc.categoryKey, 'delta')}
+                                disabled={Boolean(importingFlipkartCat)}
+                                style={{ backgroundColor: '#0F172A', color: '#FFF', border: 'none', padding: '5px 10px', borderRadius: '4px', fontSize: '0.74rem', fontWeight: '700', cursor: 'pointer' }}
+                              >
+                                {importingFlipkartCat === `${fc.categoryKey}:delta` ? 'Syncing...' : 'Delta Sync'}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
 
             {/* Add Custom Authorized Feed */}

@@ -39,4 +39,10 @@ router.post('/suppliers', optionalAuth, catalogAdmin.createSupplier);
 router.post('/suppliers/:supplierId/sync', optionalAuth, catalogAdmin.syncSupplierNow);
 router.post('/reindex', optionalAuth, catalogAdmin.reindexAllToMeilisearch);
 
+// Flipkart Affiliate Product Feed API
+router.get('/flipkart/verify', optionalAuth, catalogAdmin.verifyFlipkartCredentials);
+router.get('/flipkart/categories', optionalAuth, catalogAdmin.getFlipkartCategories);
+router.post('/flipkart/import/:categoryKey', optionalAuth, catalogAdmin.importFlipkartCategory);
+router.post('/flipkart/delta-sync', optionalAuth, catalogAdmin.runFlipkartDeltaSync);
+
 module.exports = router;

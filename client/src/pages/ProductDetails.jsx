@@ -419,6 +419,32 @@ export default function ProductDetails() {
                 <span>Buy Now</span>
               </button>
             </div>
+
+            {product.affiliateUrl && (
+              <a
+                href={product.affiliateUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  marginTop: '10px',
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                  padding: '10px',
+                  borderRadius: '4px',
+                  border: '1px solid #2874F0',
+                  backgroundColor: '#EFF6FF',
+                  color: '#1D4ED8',
+                  fontSize: '0.84rem',
+                  fontWeight: '700',
+                  textDecoration: 'none',
+                }}
+              >
+                View Official Flipkart Listing {product.flipkartProductId ? `(${product.flipkartProductId})` : ''} ↗
+              </a>
+            )}
           </div>
 
           {/* RIGHT: Details, Variants, Pricing, Seller, Specs & Price History */}

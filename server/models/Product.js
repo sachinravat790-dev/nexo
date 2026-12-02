@@ -206,6 +206,18 @@ const productSchema = new mongoose.Schema(
       default: '',
       index: true,
     },
+    flipkartProductId: {
+      type: String,
+      trim: true,
+      unique: true,
+      sparse: true,
+      index: true,
+    },
+    affiliateUrl: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     isStudentDeal: {
       type: Boolean,
       default: false,

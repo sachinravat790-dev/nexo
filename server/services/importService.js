@@ -70,12 +70,14 @@ class ImportService {
    * Strictly rejects missing title/SKU/price/MRP — never invents fake prices or images.
    */
   validateAndNormalizeRow(raw) {
-    const sku = String(raw.sku || raw.SKU || raw.product_sku || '').trim().toUpperCase();
+    const flipkartProductId = String(raw.flipkartProductId || raw.productId || '').trim();
+    const rawSku = raw.sku || raw.SKU || raw.product_sku || (flipkartProductId ? `FK-${flipkartProductId}` : '');
+    const sku = String(rawSku).trim().toUpperCase();
     const title = String(raw.title || raw.name || raw.productName || raw.product_name || '').trim();
     const description = String(raw.description || raw.desc || title).trim();
-    const brand = String(raw.brand || raw.Brand || '').trim();
+    const brand = String(raw.brand || raw.Brand || raw.productBrand || '').trim();
     const modelNumber = String(raw.modelNumber || raw.model_number || raw.modelName || raw.model || '').trim();
-    const categoryName = String(raw.category || raw.categoryName || raw.category_name || 'Other Products').trim();
+    const categoryName = String(raw.category || raw.categoryName || raw.category_name || raw.categories || 'Other Products').trim();
     const subcategory = String(raw.subcategory || raw.subCategory || raw.sub_category || '').trim();
 
     const mrp = Number(raw.originalPrice ?? raw.mrp ?? raw.MRP);
@@ -84,7 +86,16 @@ class ImportService {
     const studentPrice = studentPriceRaw !== undefined && studentPriceRaw !== '' ? Number(studentPriceRaw) : sellingPrice;
 
     const stockRaw = raw.stock ?? raw.quantity ?? raw.qty;
-    const stock = stockRaw !== undefined && stockRaw !== '' ? Number(stockRaw) : 0;
+    let stock = 0;
+    let verifiedStock = false;
+    if (stockRaw !== undefined && stockRaw !== '') {
+      stock = Number(stockRaw);
+      verifiedStock = true;
+    } else if (raw.inStock !== undefined && raw.inStock !== '') {
+      const truthy = raw.inStock === true || String(raw.inStock).toLowerCase() === 'true';
+      stock = truthy ? 10 : 0;
+      verifiedStock = true;
+    }
 
     if (!sku) return { error: 'Missing required SKU' };
     if (!title) return { error: 'Missing required product title' };
@@ -95,10 +106,11 @@ class ImportService {
 
     // Images: string comma-separated or array; validate URL format
     let images = [];
-    if (Array.isArray(raw.images)) {
-      images = raw.images.map((u) => String(u).trim()).filter(isValidHttpUrl);
-    } else if (typeof raw.images === 'string' && raw.images.trim()) {
-      images = raw.images.split(/[|,]/).map((u) => u.trim()).filter(isValidHttpUrl);
+    const rawImgList = raw.images || raw.imageUrlStr;
+    if (Array.isArray(rawImgList)) {
+      images = rawImgList.map((u) => String(u).trim()).filter(isValidHttpUrl);
+    } else if (typeof rawImgList === 'string' && rawImgList.trim()) {
+      images = rawImgList.split(/[|;,]/).map((u) => u.trim()).filter(isValidHttpUrl);
     }
     const primaryImage = isValidHttpUrl(raw.image || raw.imageUrl || raw.image_url)
       ? String(raw.image || raw.imageUrl || raw.image_url).trim()
@@ -153,7 +165,7 @@ class ImportService {
         discountPercent: mrp > sellingPrice ? Math.round(((mrp - sellingPrice) / mrp) * 100) : 0,
         stock,
         inStock: stock > 0,
-        verifiedStock: stockRaw !== undefined && stockRaw !== '',
+        verifiedStock,
         color: String(raw.color || '').trim(),
         size: String(raw.size || '').trim(),
         image: primaryImage,
@@ -166,7 +178,9 @@ class ImportService {
         warrantyInfo: String(raw.warrantyInfo || raw.warranty || '').trim(),
         deliveryInfo: String(raw.deliveryInfo || raw.delivery || '').trim(),
         sourceProvider: String(raw.sourceProvider || raw.source || 'bulk_import').trim(),
-        sourceExternalId: String(raw.sourceExternalId || raw.externalId || '').trim(),
+        sourceExternalId: String(raw.sourceExternalId || raw.externalId || flipkartProductId || '').trim(),
+        ...(flipkartProductId ? { flipkartProductId } : {}),
+        affiliateUrl: String(raw.affiliateUrl || raw.productUrl || '').trim(),
         variants: Array.isArray(raw.variants) ? raw.variants : [],
       },
     };
