@@ -71,10 +71,10 @@ async function runTests() {
     assert(res4.data.products.every(p => p.brand.toLowerCase() === 'boat'), 'All results belong to boAt brand');
 
     // Scenario 5: Category search
-    console.log('\n--- Test 5: Category search ("Laptops") ---');
-    const res5 = await getJson(`${API_BASE}/search?category=Laptops`);
-    assert(res5.data.total > 0, `Category "Laptops" returned ${res5.data.total} items`);
-    assert(res5.data.products.every(p => p.categoryName === 'Laptops'), 'All results belong to Laptops category');
+    console.log('\n--- Test 5: Category search ("Laptops & Computers") ---');
+    const res5 = await getJson(`${API_BASE}/search?category=Laptops %26 Computers`);
+    assert(res5.data.total > 0, `Category "Laptops & Computers" returned ${res5.data.total} items`);
+    assert(res5.data.products.every(p => p.categoryName === 'Laptops & Computers'), 'All results belong to Laptops & Computers category');
 
     // Scenario 6: Intelligent Natural Language Price search
     console.log('\n--- Test 6: Intelligent NLP Price search ("laptop under 50000") ---');
@@ -90,7 +90,7 @@ async function runTests() {
 
     // Scenario 7: Multiple filters together
     console.log('\n--- Test 7: Multiple filters (Category + Price + Rating) ---');
-    const res7 = await getJson(`${API_BASE}/search?category=Audio & Wearables&maxPrice=5000&rating=4`);
+    const res7 = await getJson(`${API_BASE}/search?category=Audio %26 Headphones&maxPrice=5000&rating=4`);
     assert(res7.data.products.every(p => p.price <= 5000 && p.rating >= 4), 'All products meet both price <= 5000 and rating >= 4');
 
     // Scenario 8: Empty search query

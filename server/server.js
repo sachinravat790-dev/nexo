@@ -55,6 +55,11 @@ app.use('/api/orders', orderRoutes);
 const searchRoutes = require('./routes/searchRoutes');
 app.use('/api/search', searchRoutes);
 
+// Universal Catalog & Admin Management Routes (Categories, Bulk Import, Variants, Suppliers)
+const catalogAdminRoutes = require('./routes/catalogAdminRoutes');
+app.use('/api/catalog', catalogAdminRoutes);
+app.use('/api/admin/catalog', catalogAdminRoutes);
+
 // Database Connection (Async - Will not crash server if disconnected)
 const { initMeilisearchIndex } = require('./config/meilisearch');
 const connectDB = async () => {

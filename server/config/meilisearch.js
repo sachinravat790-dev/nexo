@@ -35,11 +35,17 @@ async function initMeilisearchIndex() {
     await index.updateSearchableAttributes([
       'title',
       'brand',
+      'sku',
+      'modelNumber',
+      'modelName',
       'categoryName',
       'subcategory',
+      'categoryPath',
       'tags',
-      'modelName',
       'color',
+      'availableColors',
+      'availableSizes',
+      'sellerName',
       'description',
       'specificationsText',
     ]);
@@ -50,14 +56,22 @@ async function initMeilisearchIndex() {
       'categorySlug',
       'subcategory',
       'brand',
+      'sku',
       'price',
       'originalPrice',
       'studentPrice',
+      'discountPercent',
       'rating',
       'stock',
       'inStock',
       'isStudentDeal',
+      'isActive',
+      'priceStatus',
+      'sourceProvider',
+      'sellerName',
       'color',
+      'availableColors',
+      'availableSizes',
     ]);
 
     // 3. Sortable Attributes
@@ -152,12 +166,13 @@ async function initMeilisearchIndex() {
  */
 function formatProductForIndex(p) {
   const id = p._id ? p._id.toString() : p.id;
-  const originalPrice = Number(p.originalPrice || p.price || 999);
-  const price = Number(p.price || 499);
-  const studentPrice = Number(p.studentPrice || Math.round(price * 0.88));
-  const discountPercent = originalPrice > price
-    ? Math.round(((originalPrice - price) / originalPrice) * 100)
-    : 15;
+  const originalPrice = Number(p.originalPrice || 0);
+  const price = Number(p.price || 0);
+  const studentPrice = p.studentPrice != null ? Number(p.studentPrice) : price;
+  const discountPercent =
+    originalPrice > 0 && price > 0 && originalPrice > price
+      ? Math.round(((originalPrice - price) / originalPrice) * 100)
+      : 0;
 
   let specificationsText = '';
   if (p.specifications && typeof p.specifications === 'object') {
@@ -166,30 +181,49 @@ function formatProductForIndex(p) {
       .join(' ');
   }
 
+  const images =
+    Array.isArray(p.images) && p.images.length > 0
+      ? p.images.filter(Boolean)
+      : [p.image].filter(Boolean);
+
   return {
     id,
     _id: id,
+    sku: p.sku || '',
     title: p.title || '',
     description: p.description || '',
     brand: p.brand || '',
-    categoryName: p.categoryName || (p.category && p.category.name) || 'General',
-    categorySlug: p.categorySlug || (p.category && p.category.slug) || 'general',
+    categoryName: p.categoryName || (p.category && p.category.name) || 'Other Products',
+    categorySlug: p.categorySlug || (p.category && p.category.slug) || 'other-products',
     subcategory: p.subcategory || '',
+    categoryPath: p.categoryPath || '',
     tags: Array.isArray(p.tags) ? p.tags : [],
-    modelName: p.modelName || '',
+    modelNumber: p.modelNumber || p.modelName || '',
+    modelName: p.modelName || p.modelNumber || '',
     color: p.color || '',
+    size: p.size || '',
+    availableColors: Array.isArray(p.availableColors) ? p.availableColors : [],
+    availableSizes: Array.isArray(p.availableSizes) ? p.availableSizes : [],
+    hasVariants: Boolean(p.hasVariants),
     specificationsText,
     originalPrice,
     price,
     studentPrice,
     discountPercent,
-    image: p.image || (Array.isArray(p.images) ? p.images[0] : '') || '',
-    images: Array.isArray(p.images) && p.images.length > 0 ? p.images : [p.image].filter(Boolean),
-    stock: typeof p.stock === 'number' ? p.stock : 10,
-    inStock: typeof p.stock === 'number' ? p.stock > 0 : true,
-    rating: typeof p.rating === 'number' ? p.rating : 4.5,
-    numReviews: typeof p.numReviews === 'number' ? p.numReviews : 100,
-    isStudentDeal: p.isStudentDeal !== false,
+    priceStatus: p.priceStatus || 'verified',
+    lastPriceUpdatedAt: p.lastPriceUpdatedAt ? new Date(p.lastPriceUpdatedAt).toISOString() : null,
+    image: p.image || images[0] || '',
+    images,
+    stock: typeof p.stock === 'number' ? p.stock : 0,
+    inStock: typeof p.stock === 'number' ? p.stock > 0 : Boolean(p.inStock),
+    rating: typeof p.rating === 'number' ? p.rating : null,
+    numReviews: typeof p.numReviews === 'number' ? p.numReviews : 0,
+    sellerName: p.sellerName || 'NEXO Verified Retail',
+    warrantyInfo: p.warrantyInfo || '',
+    deliveryInfo: p.deliveryInfo || '',
+    sourceProvider: p.sourceProvider || 'manual_admin',
+    isStudentDeal: Boolean(p.isStudentDeal),
+    isActive: p.isActive !== false,
     createdAt: p.createdAt ? new Date(p.createdAt).getTime() : Date.now(),
   };
 }

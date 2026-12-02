@@ -8,15 +8,16 @@ import {
   ShieldCheck,
   Truck,
   RotateCcw,
-  Award,
   ChevronRight,
   Tag,
-  Share2,
   Heart,
   ArrowLeft,
   MapPin,
+  Store,
   Clock,
-  Sparkles
+  TrendingDown,
+  PackageCheck,
+  AlertCircle
 } from 'lucide-react';
 import Navbar from '../components/common/Navbar';
 import Footer from '../components/common/Footer';
@@ -30,6 +31,7 @@ export default function ProductDetails() {
   const { addToCart, setIsCartOpen } = useCart();
 
   const [product, setProduct] = useState(null);
+  const [selectedVariant, setSelectedVariant] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedImage, setSelectedImage] = useState('');
@@ -38,10 +40,10 @@ export default function ProductDetails() {
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [similarProducts, setSimilarProducts] = useState([]);
 
-  // Fetch product data
   useEffect(() => {
     setLoading(true);
     setError('');
+    setSelectedVariant(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     apiClient
@@ -50,19 +52,26 @@ export default function ProductDetails() {
         if (res.data.success && res.data.product) {
           const prod = res.data.product;
           setProduct(prod);
-          setSelectedImage(prod.image || prod.images?.[0] || '');
+          const variants = Array.isArray(prod.variants) ? prod.variants : [];
+          const defaultVar = variants.find((v) => v.isDefault) || variants[0] || null;
+          setSelectedVariant(defaultVar);
 
-          // Fetch similar products from same category
-          apiClient
-            .get(`/products?category=${encodeURIComponent(prod.categoryName || '')}&limit=4`)
-            .then((simRes) => {
-              if (simRes.data.success) {
-                setSimilarProducts(
-                  (simRes.data.products || []).filter((p) => p._id !== prod._id).slice(0, 4)
-                );
-              }
-            })
-            .catch(() => {});
+          const initialImg =
+            (defaultVar && defaultVar.images?.[0]) || prod.image || prod.images?.[0] || '';
+          setSelectedImage(initialImg);
+
+          if (prod.categoryName) {
+            apiClient
+              .get(`/products?category=${encodeURIComponent(prod.categoryName)}&limit=5`)
+              .then((simRes) => {
+                if (simRes.data.success) {
+                  setSimilarProducts(
+                    (simRes.data.products || []).filter((p) => p._id !== prod._id).slice(0, 4)
+                  );
+                }
+              })
+              .catch(() => {});
+          }
         } else {
           setError('Product not found');
         }
@@ -74,23 +83,33 @@ export default function ProductDetails() {
       .finally(() => setLoading(false));
   }, [id]);
 
+  // Update gallery image if selected variant has images
+  useEffect(() => {
+    if (selectedVariant && Array.isArray(selectedVariant.images) && selectedVariant.images.length > 0) {
+      setSelectedImage(selectedVariant.images[0]);
+    } else if (product) {
+      setSelectedImage(product.image || product.images?.[0] || '');
+    }
+  }, [selectedVariant]);
+
   if (loading) {
     return (
       <div style={{ minHeight: '100vh', backgroundColor: '#F1F3F6', display: 'flex', flexDirection: 'column' }}>
         <Navbar />
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '60px 20px' }}>
           <div style={{ textAlign: 'center', color: '#64748B' }}>
-            <div style={{
-              width: '45px',
-              height: '45px',
-              border: '4px solid #CBD5E1',
-              borderTopColor: '#2874F0',
-              borderRadius: '50%',
-              animation: 'spin 0.8s linear infinite',
-              margin: '0 auto 16px'
-            }} />
+            <div
+              style={{
+                width: '45px',
+                height: '45px',
+                border: '4px solid #CBD5E1',
+                borderTopColor: '#2874F0',
+                borderRadius: '50%',
+                animation: 'spin 0.8s linear infinite',
+                margin: '0 auto 16px',
+              }}
+            />
             <h3 style={{ fontSize: '1.1rem', fontWeight: '600', color: '#1E293B' }}>Loading Product Details...</h3>
-            <p style={{ fontSize: '0.85rem' }}>Fetching authentic Flipkart pricing & campus specifications</p>
           </div>
         </div>
         <Footer />
@@ -104,20 +123,22 @@ export default function ProductDetails() {
       <div style={{ minHeight: '100vh', backgroundColor: '#F1F3F6', display: 'flex', flexDirection: 'column' }}>
         <Navbar />
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '60px 20px' }}>
-          <div style={{
-            maxWidth: '460px',
-            textAlign: 'center',
-            backgroundColor: '#FFF',
-            padding: '36px 28px',
-            borderRadius: '12px',
-            boxShadow: '0 2px 10px rgba(0,0,0,0.06)'
-          }}>
+          <div
+            style={{
+              maxWidth: '460px',
+              textAlign: 'center',
+              backgroundColor: '#FFF',
+              padding: '36px 28px',
+              borderRadius: '12px',
+              boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
+            }}
+          >
             <div style={{ fontSize: '3rem', marginBottom: '12px' }}>📦</div>
             <h2 style={{ fontSize: '1.3rem', fontWeight: '800', color: '#0F172A', marginBottom: '8px' }}>
               Product Not Found
             </h2>
             <p style={{ color: '#64748B', fontSize: '0.9rem', marginBottom: '22px' }}>
-              The product you are looking for might have been moved or is currently unavailable.
+              This product record does not exist in MongoDB or has been removed.
             </p>
             <Link
               to="/"
@@ -131,7 +152,7 @@ export default function ProductDetails() {
                 textDecoration: 'none',
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '8px'
+                gap: '8px',
               }}
             >
               <ArrowLeft size={16} />
@@ -144,99 +165,134 @@ export default function ProductDetails() {
     );
   }
 
-  // Safe Calculations
-  const sellPrice = product.price || 499;
-  const origPrice = product.originalPrice || Math.round(sellPrice * 1.6);
-  const studPrice = product.studentPrice || Math.round(sellPrice * 0.88);
-  const discountPercent = origPrice > sellPrice
-    ? Math.round(((origPrice - sellPrice) / origPrice) * 100)
-    : 25;
+  const sellPrice = Number(selectedVariant ? selectedVariant.sellingPrice : product.price);
+  const origPrice = Number(selectedVariant ? selectedVariant.mrp : product.originalPrice);
+  const studPrice = Number(
+    selectedVariant && selectedVariant.studentPrice != null
+      ? selectedVariant.studentPrice
+      : product.studentPrice != null
+      ? product.studentPrice
+      : sellPrice
+  );
+  const discountPercent =
+    origPrice > sellPrice && sellPrice > 0 ? Math.round(((origPrice - sellPrice) / origPrice) * 100) : 0;
   const studentSavings = Math.max(0, sellPrice - studPrice);
-  const reviewCount = product.numReviews || 350;
-  const ratingVal = product.rating || 4.4;
+  const stockCount = selectedVariant ? Number(selectedVariant.stock) : Number(product.stock || 0);
+  const inStock = stockCount > 0;
+  const activeSku = selectedVariant ? selectedVariant.sku : product.sku || '';
 
-  // Gallery images array
-  const galleryImages = product.images && product.images.length > 0
-    ? product.images
-    : [
-        product.image || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=80',
-        'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80',
-        'https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=800&q=80',
-      ];
+  const variants = Array.isArray(product.variants) ? product.variants : [];
+  const priceHistory = Array.isArray(product.priceHistory) ? product.priceHistory : [];
+  const seller = product.seller || { name: product.sellerName || 'NEXO Verified Retail', isVerified: true };
 
-  // 🛒 Handle Add to Cart
+  // Real Gallery Images Only
+  const galleryImages =
+    selectedVariant && Array.isArray(selectedVariant.images) && selectedVariant.images.length > 0
+      ? selectedVariant.images
+      : Array.isArray(product.images) && product.images.length > 0
+      ? product.images
+      : product.image
+      ? [product.image]
+      : [];
+
+  const cartItemPayload = {
+    ...product,
+    price: sellPrice,
+    originalPrice: origPrice,
+    studentPrice: studPrice,
+    sku: activeSku,
+    variantTitle: selectedVariant ? selectedVariant.title : '',
+  };
+
   const handleAddToCart = () => {
-    addToCart(product);
+    if (!inStock) return;
+    addToCart(cartItemPayload);
     setIsAdded(true);
     setTimeout(() => setIsAdded(false), 1500);
   };
 
-  // ⚡ Handle Buy Now (Flipkart signature: adds to cart & navigates directly to checkout)
   const handleBuyNow = () => {
-    addToCart(product);
-    setIsCartOpen(false); // don't open drawer
+    if (!inStock) return;
+    addToCart(cartItemPayload);
+    setIsCartOpen(false);
     navigate('/checkout');
   };
 
-  // Specifications
-  const specs = product.specifications || {
-    'In The Box': `1 Unit ${product.title}, Warranty Information, Official User Guide`,
-    'Model Name': `${product.brand?.toUpperCase() || 'NEXO'}-STU-${product._id?.slice(-4) || '2026'}`,
-    'Color': 'Flipkart Campus Official Edition',
-    'Type': product.categoryName || 'Student Essential',
-    'Material / Build': 'Premium High-Grade Commercial Finish',
-    'Suitable For': 'College Hostel, Lecture Classes & Daily Commute',
-    'Warranty Summary': '1 Year Brand Manufacturer Domestic Warranty',
-    'Covered in Warranty': 'Manufacturing defects and technical hardware failures',
-    'Not Covered in Warranty': 'Physical breakage, water immersion, or external accidental damage',
-  };
+  const specs =
+    product.specifications && Object.keys(product.specifications).length > 0
+      ? product.specifications
+      : {
+          SKU: activeSku || 'N/A',
+          'Model Number': product.modelNumber || product.modelName || 'N/A',
+          Brand: product.brand || 'N/A',
+          Category: product.categoryPath || product.categoryName || 'N/A',
+          Color: selectedVariant?.color || product.color || 'As Shown',
+          Warranty: product.warrantyInfo || 'Check Seller Terms',
+        };
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#F1F3F6', display: 'flex', flexDirection: 'column' }}>
       <Navbar />
 
       <main style={{ maxWidth: '1360px', margin: '0 auto', width: '100%', padding: '16px 14px', flex: 1 }}>
-        
-        {/* 1. Flipkart Breadcrumbs */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '6px',
-          fontSize: '0.78rem',
-          color: '#878787',
-          marginBottom: '14px',
-          flexWrap: 'wrap'
-        }}>
-          <Link to="/" style={{ color: '#878787', textDecoration: 'none' }}>Home</Link>
-          <ChevronRight size={12} />
-          <Link to={`/?category=${encodeURIComponent(product.categoryName || '')}`} style={{ color: '#878787', textDecoration: 'none' }}>
-            {product.categoryName || 'Products'}
+        {/* Breadcrumbs */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            fontSize: '0.78rem',
+            color: '#64748B',
+            marginBottom: '14px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <Link to="/" style={{ color: '#64748B', textDecoration: 'none' }}>
+            Home
           </Link>
           <ChevronRight size={12} />
-          <span style={{ color: '#878787' }}>{product.brand || 'NEXO'}</span>
+          <Link
+            to={`/search?category=${encodeURIComponent(product.categoryName || '')}`}
+            style={{ color: '#64748B', textDecoration: 'none' }}
+          >
+            {product.categoryName || 'Products'}
+          </Link>
+          {product.subcategory && (
+            <>
+              <ChevronRight size={12} />
+              <Link
+                to={`/search?category=${encodeURIComponent(product.categoryName || '')}&subcategory=${encodeURIComponent(
+                  product.subcategory
+                )}`}
+                style={{ color: '#64748B', textDecoration: 'none' }}
+              >
+                {product.subcategory}
+              </Link>
+            </>
+          )}
           <ChevronRight size={12} />
-          <span style={{ color: '#212121', fontWeight: '600', maxWidth: '320px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {product.title}
-          </span>
+          <span style={{ color: '#0F172A', fontWeight: '600' }}>{product.title}</span>
         </div>
 
-        {/* 2. Main Two-Column Flipkart Layout */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(340px, 460px) 1fr',
-          gap: '20px',
-          backgroundColor: '#FFFFFF',
-          borderRadius: '4px',
-          boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
-          padding: '24px',
-          alignItems: 'start'
-        }}>
-
-          {/* ================= LEFT COLUMN: STICKY IMAGE GALLERY & ACTION BUTTONS ================= */}
-          <div style={{ position: 'sticky', top: '90px' }}>
-            
-            {/* Top Wishlist Heart */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' }}>
+        {/* Main Two-Column Product View */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gap: '24px',
+            backgroundColor: '#FFFFFF',
+            borderRadius: '8px',
+            boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
+            padding: '24px',
+            alignItems: 'start',
+          }}
+        >
+          {/* LEFT: Image Gallery & CTA */}
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <span style={{ fontSize: '0.74rem', fontFamily: 'monospace', color: '#64748B' }}>
+                SKU: {activeSku || product._id}
+              </span>
               <button
                 onClick={() => setIsWishlisted(!isWishlisted)}
                 style={{
@@ -245,10 +301,6 @@ export default function ProductDetails() {
                   cursor: 'pointer',
                   padding: '6px',
                   borderRadius: '50%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  transition: 'transform 0.15s'
                 }}
                 title={isWishlisted ? 'Saved to Wishlist' : 'Add to Wishlist'}
               >
@@ -260,397 +312,338 @@ export default function ProductDetails() {
               </button>
             </div>
 
-            {/* Main Big Photo Frame */}
-            <div style={{
-              width: '100%',
-              height: '380px',
-              border: '1px solid #F1F3F6',
-              borderRadius: '6px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '16px',
-              backgroundColor: '#FFFFFF',
-              overflow: 'hidden'
-            }}>
-              <img
-                src={selectedImage || product.image}
-                alt={product.title}
-                style={{
-                  maxHeight: '100%',
-                  maxWidth: '100%',
-                  objectFit: 'contain',
-                  transition: 'transform 0.25s ease'
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.05)')}
-                onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1.0)')}
-              />
+            <div
+              style={{
+                width: '100%',
+                height: '380px',
+                border: '1px solid #F1F5F9',
+                borderRadius: '8px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '16px',
+                backgroundColor: '#FFFFFF',
+                overflow: 'hidden',
+              }}
+            >
+              {selectedImage ? (
+                <img
+                  src={selectedImage}
+                  alt={product.title}
+                  style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' }}
+                />
+              ) : (
+                <div style={{ color: '#94A3B8', fontSize: '0.9rem' }}>No Product Image Available</div>
+              )}
             </div>
 
-            {/* Thumbnail Selector Strip */}
-            <div style={{
-              display: 'flex',
-              gap: '10px',
-              marginTop: '12px',
-              justifyContent: 'center'
-            }}>
-              {galleryImages.map((img, idx) => (
-                <div
-                  key={idx}
-                  onClick={() => setSelectedImage(img)}
-                  style={{
-                    width: '60px',
-                    height: '60px',
-                    border: selectedImage === img ? '2px solid #2874F0' : '1px solid #E2E8F0',
-                    borderRadius: '4px',
-                    padding: '4px',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: '#FFF'
-                  }}
-                >
-                  <img src={img} alt="" style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' }} />
-                </div>
-              ))}
-            </div>
+            {galleryImages.length > 1 && (
+              <div style={{ display: 'flex', gap: '10px', marginTop: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                {galleryImages.map((img, idx) => (
+                  <div
+                    key={idx}
+                    onClick={() => setSelectedImage(img)}
+                    style={{
+                      width: '60px',
+                      height: '60px',
+                      border: selectedImage === img ? '2px solid #2874F0' : '1px solid #E2E8F0',
+                      borderRadius: '6px',
+                      padding: '4px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: '#FFF',
+                    }}
+                  >
+                    <img src={img} alt="" style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' }} />
+                  </div>
+                ))}
+              </div>
+            )}
 
-            {/* 🛒 FLIPKART SIGNATURE BIG DUAL BUTTONS */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: '12px',
-              marginTop: '22px'
-            }}>
-              {/* Button 1: Add to Cart (Flipkart Yellow) */}
+            {/* Add to Cart & Buy Now */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '22px' }}>
               <button
                 onClick={handleAddToCart}
+                disabled={!inStock}
                 style={{
-                  backgroundColor: isAdded ? '#16A34A' : '#FF9F00',
-                  color: '#FFFFFF',
+                  backgroundColor: !inStock ? '#CBD5E1' : isAdded ? '#16A34A' : '#FF9F00',
+                  color: !inStock ? '#475569' : '#FFFFFF',
                   border: 'none',
-                  borderRadius: '2px',
+                  borderRadius: '4px',
                   padding: '15px 10px',
-                  fontSize: '0.98rem',
+                  fontSize: '0.96rem',
                   fontWeight: '700',
-                  letterSpacing: '0.4px',
                   textTransform: 'uppercase',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '8px',
-                  cursor: 'pointer',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
-                  transition: 'background 0.2s ease'
+                  cursor: inStock ? 'pointer' : 'not-allowed',
                 }}
               >
                 {isAdded ? (
                   <>
                     <Check size={18} />
-                    <span>Added to Cart!</span>
+                    <span>Added to Cart</span>
                   </>
                 ) : (
                   <>
-                    <ShoppingCart size={18} fill="#FFF" />
-                    <span>Add to Cart</span>
+                    <ShoppingCart size={18} fill="currentColor" />
+                    <span>{inStock ? 'Add to Cart' : 'Out of Stock'}</span>
                   </>
                 )}
               </button>
 
-              {/* Button 2: Buy Now (Flipkart Orange) */}
               <button
                 onClick={handleBuyNow}
+                disabled={!inStock}
                 style={{
-                  backgroundColor: '#FB641B',
-                  color: '#FFFFFF',
+                  backgroundColor: !inStock ? '#E2E8F0' : '#FB641B',
+                  color: !inStock ? '#94A3B8' : '#FFFFFF',
                   border: 'none',
-                  borderRadius: '2px',
+                  borderRadius: '4px',
                   padding: '15px 10px',
-                  fontSize: '0.98rem',
+                  fontSize: '0.96rem',
                   fontWeight: '700',
-                  letterSpacing: '0.4px',
                   textTransform: 'uppercase',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '8px',
-                  cursor: 'pointer',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
-                  transition: 'background 0.2s ease'
+                  cursor: inStock ? 'pointer' : 'not-allowed',
                 }}
               >
-                <Zap size={18} fill="#FFF" />
+                <Zap size={18} fill="currentColor" />
                 <span>Buy Now</span>
               </button>
             </div>
-
           </div>
 
-          {/* ================= RIGHT COLUMN: COMPLETE PRODUCT DETAILS ================= */}
+          {/* RIGHT: Details, Variants, Pricing, Seller, Specs & Price History */}
           <div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+              {product.brand && (
+                <span style={{ fontSize: '0.85rem', fontWeight: '700', color: '#64748B', textTransform: 'uppercase' }}>
+                  {product.brand} {product.modelNumber ? `• ${product.modelNumber}` : ''}
+                </span>
+              )}
+              <span
+                style={{
+                  fontSize: '0.72rem',
+                  fontWeight: '700',
+                  padding: '2px 8px',
+                  borderRadius: '4px',
+                  backgroundColor: product.priceStatus === 'verified' ? '#ECFDF5' : '#FEF3C7',
+                  color: product.priceStatus === 'verified' ? '#047857' : '#B45309',
+                }}
+              >
+                Source: {product.sourceProvider || 'catalog'} •{' '}
+                {product.priceStatus === 'verified' ? 'Verified Price' : product.priceStatus || 'Verified'}
+              </span>
+            </div>
 
-            {/* Brand Title */}
-            {product.brand && (
-              <div style={{
-                fontSize: '0.85rem',
-                fontWeight: '700',
-                color: '#878787',
-                textTransform: 'uppercase',
-                letterSpacing: '0.6px',
-                marginBottom: '4px'
-              }}>
-                {product.brand}
+            <h1 style={{ fontSize: '1.4rem', fontWeight: '700', color: '#0F172A', lineHeight: '1.35', margin: '8px 0' }}>
+              {selectedVariant ? selectedVariant.title || product.title : product.title}
+            </h1>
+
+            {/* Rating & Stock */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '14px', flexWrap: 'wrap' }}>
+              {product.rating > 0 ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      backgroundColor: '#388E3C',
+                      color: '#FFF',
+                      padding: '2px 8px',
+                      borderRadius: '4px',
+                      fontSize: '0.85rem',
+                      fontWeight: '700',
+                    }}
+                  >
+                    {Number(product.rating).toFixed(1)} <Star size={12} fill="#FFF" />
+                  </span>
+                  <span style={{ fontSize: '0.84rem', color: '#64748B' }}>
+                    {Number(product.numReviews || 0).toLocaleString('en-IN')} Verified Reviews
+                  </span>
+                </div>
+              ) : (
+                <span style={{ fontSize: '0.82rem', color: '#64748B' }}>No verified customer reviews yet</span>
+              )}
+
+              {inStock ? (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.82rem', fontWeight: '700', color: '#16A34A' }}>
+                  <PackageCheck size={15} /> In Stock ({stockCount} units available)
+                </span>
+              ) : (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.82rem', fontWeight: '700', color: '#DC2626' }}>
+                  <AlertCircle size={15} /> Currently Out of Stock
+                </span>
+              )}
+            </div>
+
+            {/* Pricing */}
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px', marginBottom: '6px' }}>
+              <span style={{ fontSize: '1.95rem', fontWeight: '800', color: '#0F172A' }}>
+                ₹{sellPrice.toLocaleString('en-IN')}
+              </span>
+              {origPrice > sellPrice && (
+                <>
+                  <span style={{ fontSize: '1.05rem', color: '#878787', textDecoration: 'line-through' }}>
+                    ₹{origPrice.toLocaleString('en-IN')}
+                  </span>
+                  <span style={{ fontSize: '1rem', color: '#388E3C', fontWeight: '700' }}>
+                    {discountPercent}% off
+                  </span>
+                </>
+              )}
+            </div>
+
+            {product.lastPriceUpdatedAt && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.75rem', color: '#64748B', marginBottom: '16px' }}>
+                <Clock size={12} />
+                <span>Price last updated: {new Date(product.lastPriceUpdatedAt).toLocaleString('en-IN')}</span>
               </div>
             )}
 
-            {/* Product Title */}
-            <h1 style={{
-              fontSize: '1.35rem',
-              fontWeight: '600',
-              color: '#212121',
-              lineHeight: '1.4',
-              margin: '0 0 8px 0'
-            }}>
-              {product.title}
-            </h1>
-
-            {/* Ratings & Reviews Pill + Flipkart Assured Badge */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px', flexWrap: 'wrap' }}>
-              <div style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                backgroundColor: '#388E3C',
-                color: '#FFF',
-                padding: '2px 8px',
-                borderRadius: '3px',
-                fontSize: '0.85rem',
-                fontWeight: '700'
-              }}>
-                <span>{ratingVal}</span>
-                <Star size={12} fill="#FFF" />
-              </div>
-
-              <span style={{ fontSize: '0.86rem', color: '#878787', fontWeight: '500' }}>
-                {(reviewCount * 8).toLocaleString('en-IN')} Ratings & {reviewCount.toLocaleString('en-IN')} Reviews
-              </span>
-
-              <span style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '3px',
-                background: '#EFF6FF',
-                color: '#2563EB',
-                border: '1px solid #BFDBFE',
-                fontSize: '0.74rem',
-                fontWeight: '800',
-                padding: '2px 8px',
-                borderRadius: '3px',
-                fontStyle: 'italic'
-              }}>
-                <Zap size={12} fill="#2563EB" />
-                Assured
-              </span>
-            </div>
-
-            {/* Special Price Green Tag */}
-            <div style={{ fontSize: '0.8rem', color: '#388E3C', fontWeight: '700', marginBottom: '4px' }}>
-              Special Price
-            </div>
-
-            {/* 💰 PRICING BREAKDOWN (Selling Price + Strikethrough MRP + Discount %) */}
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px', marginBottom: '10px' }}>
-              <span style={{ fontSize: '1.9rem', fontWeight: '800', color: '#212121' }}>
-                ₹{sellPrice.toLocaleString('en-IN')}
-              </span>
-              <span style={{ fontSize: '1.05rem', color: '#878787', textDecoration: 'line-through' }}>
-                ₹{origPrice.toLocaleString('en-IN')}
-              </span>
-              <span style={{ fontSize: '1rem', color: '#388E3C', fontWeight: '700' }}>
-                {discountPercent}% off
-              </span>
-            </div>
-
-            {/* 🎓 INFORMATIVE STUDENT PASS HINT (NO UPFRONT DEDUCTION) */}
-            <div style={{
-              backgroundColor: '#F0FDF4',
-              border: '1px solid #BBF7D0',
-              borderRadius: '8px',
-              padding: '12px 14px',
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: '10px',
-              marginBottom: '18px'
-            }}>
-              <Tag size={18} color="#16A34A" style={{ marginTop: '2px', flexShrink: 0 }} />
-              <div>
-                <div style={{ fontSize: '0.85rem', fontWeight: '700', color: '#166534' }}>
-                  🎓 College Student Privilege Pricing:
+            {/* Variant Selector */}
+            {variants.length > 0 && (
+              <div style={{ marginBottom: '18px', padding: '12px', backgroundColor: '#F8FAFC', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
+                <div style={{ fontSize: '0.82rem', fontWeight: '700', color: '#334155', marginBottom: '8px' }}>
+                  Available Variants ({variants.length})
                 </div>
-                <div style={{ fontSize: '0.82rem', color: '#1E293B', marginTop: '2px', lineHeight: '1.4' }}>
-                  Checkout par apna College ID (<strong style={{ color: '#15803D' }}>NEXO-STU-*</strong>) ya coupon code (<strong style={{ color: '#15803D' }}>STUDENT10</strong>) lagayein — yeh product aapko sirf{' '}
-                  <strong style={{ color: '#15803D', fontSize: '0.92rem' }}>₹{studPrice.toLocaleString('en-IN')}</strong> mein milega!{' '}
-                  {studentSavings > 0 && <span style={{ color: '#15803D', fontWeight: '700' }}>(Save Extra ₹{studentSavings.toLocaleString('en-IN')})</span>}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                  {variants.map((v) => {
+                    const active = selectedVariant && selectedVariant.sku === v.sku;
+                    const label = [v.color, v.size, v.storage, v.ram].filter(Boolean).join(' • ') || v.sku;
+                    return (
+                      <button
+                        key={v.sku}
+                        type="button"
+                        onClick={() => setSelectedVariant(v)}
+                        style={{
+                          padding: '7px 12px',
+                          borderRadius: '6px',
+                          border: active ? '2px solid #2874F0' : '1px solid #CBD5E1',
+                          backgroundColor: active ? '#EFF6FF' : '#FFFFFF',
+                          color: active ? '#1D4ED8' : '#0F172A',
+                          fontWeight: active ? '700' : '600',
+                          fontSize: '0.8rem',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {label} — ₹{Number(v.sellingPrice).toLocaleString('en-IN')}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-            </div>
+            )}
 
-            {/* 🏷️ AVAILABLE OFFERS (FLIPKART STYLE GREEN ICONS) */}
-            <div style={{ marginBottom: '22px' }}>
-              <div style={{ fontSize: '0.92rem', fontWeight: '700', color: '#212121', marginBottom: '8px' }}>
-                Available Offers
+            {/* Student Voucher Hint (only if savings exist) */}
+            {studentSavings > 0 && (
+              <div
+                style={{
+                  backgroundColor: '#F0FDF4',
+                  border: '1px solid #BBF7D0',
+                  borderRadius: '8px',
+                  padding: '12px 14px',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '10px',
+                  marginBottom: '18px',
+                }}
+              >
+                <Tag size={18} color="#16A34A" style={{ marginTop: '2px', flexShrink: 0 }} />
+                <div style={{ fontSize: '0.82rem', color: '#1E293B', lineHeight: '1.4' }}>
+                  <strong style={{ color: '#166534' }}>Student Privilege Pricing:</strong> Checkout with verified Student ID or coupon for{' '}
+                  <strong style={{ color: '#15803D' }}>₹{studPrice.toLocaleString('en-IN')}</strong>{' '}
+                  <span style={{ color: '#15803D', fontWeight: '700' }}>(Save ₹{studentSavings.toLocaleString('en-IN')})</span>
+                </div>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '0.84rem', color: '#212121' }}>
-                  <Tag size={15} color="#388E3C" style={{ flexShrink: 0, marginTop: '3px' }} />
+            )}
+
+            {/* Seller & Warranty Info Card */}
+            <div
+              style={{
+                border: '1px solid #E2E8F0',
+                borderRadius: '8px',
+                padding: '14px',
+                marginBottom: '18px',
+                backgroundColor: '#FAFAFA',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Store size={17} color="#2874F0" />
                   <div>
-                    <strong>Bank Offer:</strong> 5% Unlimited Cashback on Flipkart Axis Bank & ICICI Credit Card.
+                    <div style={{ fontSize: '0.82rem', color: '#64748B' }}>Sold By</div>
+                    <div style={{ fontSize: '0.92rem', fontWeight: '700', color: '#0F172A' }}>
+                      {seller.name}{' '}
+                      {seller.isVerified && (
+                        <span style={{ color: '#2563EB', fontSize: '0.74rem', marginLeft: '4px' }}>✓ Verified Seller</span>
+                      )}
+                    </div>
                   </div>
                 </div>
-
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '0.84rem', color: '#212121' }}>
-                  <Tag size={15} color="#388E3C" style={{ flexShrink: 0, marginTop: '3px' }} />
-                  <div>
-                    <strong>Student Voucher:</strong> Apply coupon <b>STUDENT10</b> or <b>STUDENT500</b> for instant discount up to ₹500.
+                {seller.returnPolicyDays != null && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.78rem', color: '#334155' }}>
+                    <RotateCcw size={14} color="#2874F0" />
+                    <span>{seller.returnPolicyDays}-Day Return Policy</span>
                   </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '0.84rem', color: '#212121' }}>
-                  <Tag size={15} color="#388E3C" style={{ flexShrink: 0, marginTop: '3px' }} />
-                  <div>
-                    <strong>Campus Delivery:</strong> Free Next-Day Delivery to college hostel or security reception gate.
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '0.84rem', color: '#212121' }}>
-                  <Tag size={15} color="#388E3C" style={{ flexShrink: 0, marginTop: '3px' }} />
-                  <div>
-                    <strong>Partner Offer:</strong> Get Google Play recharge voucher worth ₹50 on first order.
-                  </div>
-                </div>
-
+                )}
               </div>
-            </div>
 
-            {/* 🚚 DELIVERY & SERVICES SECTION */}
-            <div style={{
-              borderTop: '1px solid #F1F3F6',
-              borderBottom: '1px solid #F1F3F6',
-              padding: '16px 0',
-              marginBottom: '22px'
-            }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: '16px', alignItems: 'start' }}>
-                <span style={{ fontSize: '0.85rem', color: '#878787', fontWeight: '600' }}>Delivery</span>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                    <MapPin size={16} color="#2874F0" />
-                    <span style={{ fontSize: '0.88rem', fontWeight: '700', color: '#212121' }}>Deliver to College:</span>
-                    <input
-                      type="text"
-                      value={pincode}
-                      onChange={(e) => setPincode(e.target.value)}
-                      style={{
-                        width: '90px',
-                        padding: '4px 8px',
-                        border: '1px solid #CBD5E1',
-                        borderRadius: '4px',
-                        fontSize: '0.84rem',
-                        fontWeight: '600'
-                      }}
-                    />
-                    <span style={{ fontSize: '0.82rem', color: '#2874F0', fontWeight: '700', cursor: 'pointer' }}>
-                      Change
+              {(product.warrantyInfo || product.deliveryInfo) && (
+                <div style={{ display: 'flex', gap: '16px', marginTop: '10px', flexWrap: 'wrap', fontSize: '0.8rem', color: '#334155' }}>
+                  {product.warrantyInfo && (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                      <ShieldCheck size={14} color="#16A34A" /> {product.warrantyInfo}
                     </span>
-                  </div>
-
-                  <div style={{ fontSize: '0.85rem', color: '#212121', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <strong>Delivery by Tomorrow, 5 PM</strong>
-                    <span style={{ color: '#388E3C', fontWeight: '700' }}>FREE</span>
-                    <span style={{ color: '#878787', textDecoration: 'line-through', fontSize: '0.78rem' }}>₹70</span>
-                  </div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748B', marginTop: '2px' }}>
-                    Fulfilled via Delhivery Surface Express straight to campus hostel gate.
-                  </div>
-
-                  {/* 3 Icons Service Badges */}
-                  <div style={{ display: 'flex', gap: '24px', marginTop: '14px', flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: '#334155' }}>
-                      <RotateCcw size={16} color="#2874F0" />
-                      <span>7 Days Replacement Policy</span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: '#334155' }}>
-                      <Truck size={16} color="#2874F0" />
-                      <span>Cash on Delivery (COD) Available</span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: '#334155' }}>
-                      <ShieldCheck size={16} color="#2874F0" />
-                      <span>1 Year Brand Warranty</span>
-                    </div>
-                  </div>
+                  )}
+                  {product.deliveryInfo && (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                      <Truck size={14} color="#2874F0" /> {product.deliveryInfo}
+                    </span>
+                  )}
                 </div>
+              )}
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '12px', paddingTop: '10px', borderTop: '1px solid #E2E8F0' }}>
+                <MapPin size={15} color="#2874F0" />
+                <span style={{ fontSize: '0.82rem', fontWeight: '600', color: '#334155' }}>Deliver to Pincode:</span>
+                <input
+                  type="text"
+                  value={pincode}
+                  onChange={(e) => setPincode(e.target.value)}
+                  style={{ width: '84px', padding: '3px 8px', border: '1px solid #CBD5E1', borderRadius: '4px', fontSize: '0.82rem' }}
+                />
               </div>
             </div>
 
-            {/* 📝 DESCRIPTION & HIGHLIGHTS */}
-            <div style={{ marginBottom: '24px' }}>
-              <div style={{ fontSize: '0.95rem', fontWeight: '700', color: '#212121', marginBottom: '8px' }}>
-                Product Description
-              </div>
-              <p style={{ fontSize: '0.88rem', color: '#475569', lineHeight: '1.6', margin: '0 0 16px 0' }}>
-                {product.description}
-              </p>
-
-              <div style={{ fontSize: '0.92rem', fontWeight: '700', color: '#212121', marginBottom: '8px' }}>
-                Highlights
-              </div>
-              <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '0.85rem', color: '#334155', lineHeight: '1.8' }}>
-                <li>Authentic Indian market product verified for collegiate performance</li>
-                <li>Eligible for exclusive Student Pass Instant Savings with College ID</li>
-                <li>Premium high durability construction suited for demanding semester use</li>
-                <li>Fast 1-2 day express logistics to university campuses & hostel gates</li>
-                <li>100% Genuine brand warranty supported directly via service centers across India</li>
-              </ul>
+            {/* Description */}
+            <div style={{ marginBottom: '20px' }}>
+              <h3 style={{ fontSize: '0.96rem', fontWeight: '700', color: '#0F172A', marginBottom: '6px' }}>Description</h3>
+              <p style={{ fontSize: '0.88rem', color: '#475569', lineHeight: '1.6', margin: 0 }}>{product.description}</p>
             </div>
 
-            {/* 📋 FLIPKART SPECIFICATIONS TABLE */}
-            <div style={{ marginBottom: '28px' }}>
-              <div style={{ fontSize: '1.05rem', fontWeight: '700', color: '#212121', marginBottom: '12px' }}>
-                Specifications
-              </div>
-
-              <div style={{ border: '1px solid #E2E8F0', borderRadius: '4px', overflow: 'hidden' }}>
-                <div style={{
-                  backgroundColor: '#F8FAFC',
-                  padding: '10px 16px',
-                  fontWeight: '700',
-                  fontSize: '0.85rem',
-                  color: '#0F172A',
-                  borderBottom: '1px solid #E2E8F0'
-                }}>
-                  General Details
-                </div>
-
+            {/* Specifications Table */}
+            <div style={{ marginBottom: '22px' }}>
+              <h3 style={{ fontSize: '1rem', fontWeight: '700', color: '#0F172A', marginBottom: '10px' }}>Specifications</h3>
+              <div style={{ border: '1px solid #E2E8F0', borderRadius: '6px', overflow: 'hidden' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
                   <tbody>
                     {Object.entries(specs).map(([key, value], idx) => (
-                      <tr key={key} style={{ backgroundColor: idx % 2 === 0 ? '#FFFFFF' : '#FBFBFB' }}>
-                        <td style={{
-                          padding: '10px 16px',
-                          color: '#878787',
-                          fontWeight: '600',
-                          width: '35%',
-                          borderBottom: '1px solid #F1F3F6'
-                        }}>
+                      <tr key={key} style={{ backgroundColor: idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC' }}>
+                        <td style={{ padding: '10px 14px', color: '#64748B', fontWeight: '600', width: '36%', borderBottom: '1px solid #F1F5F9' }}>
                           {key}
                         </td>
-                        <td style={{
-                          padding: '10px 16px',
-                          color: '#212121',
-                          borderBottom: '1px solid #F1F3F6'
-                        }}>
-                          {value}
+                        <td style={{ padding: '10px 14px', color: '#0F172A', borderBottom: '1px solid #F1F5F9' }}>
+                          {typeof value === 'object' ? JSON.stringify(value) : String(value)}
                         </td>
                       </tr>
                     ))}
@@ -659,124 +652,65 @@ export default function ProductDetails() {
               </div>
             </div>
 
-            {/* ⭐ CUSTOMER RATINGS & REVIEWS SECTION */}
-            <div style={{
-              borderTop: '1px solid #E2E8F0',
-              paddingTop: '20px',
-              marginBottom: '20px'
-            }}>
-              <div style={{ fontSize: '1.1rem', fontWeight: '700', color: '#212121', marginBottom: '16px' }}>
-                Ratings & Reviews
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '180px 1fr', gap: '24px', alignItems: 'center', marginBottom: '24px' }}>
-                
-                {/* Big Score */}
-                <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: '2.5rem', fontWeight: '800', color: '#212121', lineHeight: '1' }}>
-                    {ratingVal} <span style={{ fontSize: '1.5rem', color: '#388E3C' }}>★</span>
-                  </div>
-                  <div style={{ fontSize: '0.82rem', color: '#878787', marginTop: '6px' }}>
-                    {(reviewCount * 8).toLocaleString('en-IN')} Ratings &<br />
-                    {reviewCount.toLocaleString('en-IN')} Reviews
-                  </div>
-                </div>
-
-                {/* Progress bars */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  {[
-                    { star: '5 ★', percent: '72%', color: '#388E3C' },
-                    { star: '4 ★', percent: '19%', color: '#388E3C' },
-                    { star: '3 ★', percent: '5%', color: '#388E3C' },
-                    { star: '2 ★', percent: '2%', color: '#FF9F00' },
-                    { star: '1 ★', percent: '2%', color: '#E11D48' },
-                  ].map((row) => (
-                    <div key={row.star} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem' }}>
-                      <span style={{ width: '28px', color: '#475569', fontWeight: '600' }}>{row.star}</span>
-                      <div style={{ flex: 1, height: '6px', backgroundColor: '#F1F3F6', borderRadius: '3px', overflow: 'hidden' }}>
-                        <div style={{ width: row.percent, height: '100%', backgroundColor: row.color }} />
-                      </div>
-                      <span style={{ width: '32px', color: '#878787' }}>{row.percent}</span>
-                    </div>
-                  ))}
-                </div>
-
-              </div>
-
-              {/* Sample Verified Student Reviews */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{ padding: '12px', backgroundColor: '#F8FAFC', borderRadius: '6px', border: '1px solid #E2E8F0' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                    <span style={{ backgroundColor: '#388E3C', color: '#FFF', fontSize: '0.72rem', fontWeight: '700', padding: '1px 5px', borderRadius: '3px' }}>
-                      5 ★
-                    </span>
-                    <strong style={{ fontSize: '0.85rem', color: '#212121' }}>Worth every penny! Best deal on campus.</strong>
-                  </div>
-                  <p style={{ fontSize: '0.82rem', color: '#475569', margin: '4px 0 6px 0', lineHeight: '1.4' }}>
-                    Applied my Student ID voucher at checkout and got ₹150 instant discount. Delivered straight to Boys Hostel gate within 24 hours. Quality is 100% authentic Flipkart grade.
-                  </p>
-                  <div style={{ fontSize: '0.75rem', color: '#878787', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span>Rahul Sharma (IIT Indore)</span>
-                    <span>•</span>
-                    <span style={{ color: '#059669', fontWeight: '600' }}>✓ Verified Campus Buyer</span>
-                  </div>
-                </div>
-
-                <div style={{ padding: '12px', backgroundColor: '#F8FAFC', borderRadius: '6px', border: '1px solid #E2E8F0' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                    <span style={{ backgroundColor: '#388E3C', color: '#FFF', fontSize: '0.72rem', fontWeight: '700', padding: '1px 5px', borderRadius: '3px' }}>
-                      5 ★
-                    </span>
-                    <strong style={{ fontSize: '0.85rem', color: '#212121' }}>Super fast delivery & original product</strong>
-                  </div>
-                  <p style={{ fontSize: '0.82rem', color: '#475569', margin: '4px 0 6px 0', lineHeight: '1.4' }}>
-                    Packaging was brand new sealed with full warranty card inside. Exactly as displayed. Highly recommended for college students!
-                  </p>
-                  <div style={{ fontSize: '0.75rem', color: '#878787', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span>Pooja Verma (Sage University)</span>
-                    <span>•</span>
-                    <span style={{ color: '#059669', fontWeight: '600' }}>✓ Verified Campus Buyer</span>
-                  </div>
+            {/* Verified Price History */}
+            {priceHistory.length > 0 && (
+              <div style={{ marginBottom: '20px' }}>
+                <h3 style={{ fontSize: '0.95rem', fontWeight: '700', color: '#0F172A', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <TrendingDown size={16} color="#2874F0" /> Price History Log
+                </h3>
+                <div style={{ border: '1px solid #E2E8F0', borderRadius: '6px', overflow: 'hidden' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+                    <thead style={{ backgroundColor: '#F8FAFC', color: '#64748B' }}>
+                      <tr>
+                        <th style={{ padding: '8px 12px', textAlign: 'left' }}>Date</th>
+                        <th style={{ padding: '8px 12px', textAlign: 'left' }}>MRP</th>
+                        <th style={{ padding: '8px 12px', textAlign: 'left' }}>Selling Price</th>
+                        <th style={{ padding: '8px 12px', textAlign: 'left' }}>Reason</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {priceHistory.slice(0, 5).map((ph) => (
+                        <tr key={ph._id} style={{ borderTop: '1px solid #F1F5F9' }}>
+                          <td style={{ padding: '7px 12px', color: '#475569' }}>
+                            {new Date(ph.recordedAt).toLocaleDateString('en-IN')}
+                          </td>
+                          <td style={{ padding: '7px 12px', color: '#64748B' }}>₹{Number(ph.mrp).toLocaleString('en-IN')}</td>
+                          <td style={{ padding: '7px 12px', fontWeight: '700', color: '#0F172A' }}>
+                            ₹{Number(ph.sellingPrice).toLocaleString('en-IN')}
+                          </td>
+                          <td style={{ padding: '7px 12px', color: '#64748B' }}>{ph.reason}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
-
-            </div>
-
+            )}
           </div>
-
         </div>
 
-        {/* 3. Similar Products Section */}
+        {/* Similar Products */}
         {similarProducts.length > 0 && (
           <div style={{ marginTop: '28px' }}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '14px',
-              borderBottom: '1px solid #E2E8F0',
-              paddingBottom: '8px'
-            }}>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: '700', color: '#212121', margin: 0 }}>
-                Similar Products You May Like
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <h3 style={{ fontSize: '1.15rem', fontWeight: '700', color: '#0F172A', margin: 0 }}>
+                Similar Products in {product.categoryName}
               </h3>
-              <Link to="/" style={{ color: '#2874F0', fontSize: '0.85rem', fontWeight: '600', textDecoration: 'none' }}>
+              <Link
+                to={`/search?category=${encodeURIComponent(product.categoryName || '')}`}
+                style={{ color: '#2874F0', fontSize: '0.85rem', fontWeight: '600', textDecoration: 'none' }}
+              >
                 View All →
               </Link>
             </div>
 
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-              gap: '16px'
-            }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '16px' }}>
               {similarProducts.map((p) => (
                 <ProductCard key={p._id} product={p} />
               ))}
             </div>
           </div>
         )}
-
       </main>
 
       <Footer />

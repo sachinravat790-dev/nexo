@@ -7,6 +7,7 @@ import Auth from './pages/Auth';
 import StudentVerification from './pages/StudentVerification';
 import VerifyStudents from './pages/admin/VerifyStudents';
 import AdminDashboard from './pages/admin/AdminDashboard';
+import CatalogAdmin from './pages/admin/CatalogAdmin';
 import Checkout from './pages/Checkout';
 import MyOrders from './pages/MyOrders';
 import ProductDetails from './pages/ProductDetails';
@@ -43,6 +44,7 @@ function App() {
             {/* 6. Admin Portals (Day 6 & Day 8) */}
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
+            <Route path="/admin/catalog" element={<CatalogAdmin />} />
             <Route path="/admin/verify-students" element={<VerifyStudents />} />
           </Routes>
           <CartDrawer />

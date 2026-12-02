@@ -1,5 +1,10 @@
+const mongoose = require('mongoose');
 const Product = require('../models/Product');
+const ProductVariant = require('../models/ProductVariant');
 const Category = require('../models/Category');
+const Seller = require('../models/Seller');
+const PriceHistory = require('../models/PriceHistory');
+const Inventory = require('../models/Inventory');
 
 // 🏷️ Flipkart Smart Synonym Dictionary
 // Agar user "bag" search kare toh "backpack", "travel bag", "laptop bag" sab match honge.
@@ -2048,173 +2053,282 @@ function expandQueryWords(searchQuery) {
   return Array.from(expanded);
 }
 
-// @desc    Get all products with Flipkart-Style Accurate Search & Prices
+// @desc    Get all products from MongoDB (primary source of truth)
 // @route   GET /api/products
 exports.getProducts = async (req, res) => {
   try {
-    const { search, category, sort } = req.query;
+    const {
+      search,
+      q,
+      category,
+      subcategory,
+      brand,
+      sort,
+      page = 1,
+      limit = 60,
+    } = req.query;
 
-    // Start with complete Master Catalog (always dependable)
-    let results = [...MASTER_PRODUCTS];
+    const query = { isActive: true };
+    const searchTerm = (search || q || '').trim();
+    const isAllSearch =
+      searchTerm &&
+      ['all', 'everything', 'all products', 'all product', 'all deals', 'all items'].includes(
+        searchTerm.toLowerCase()
+      );
 
-    // Merge with any custom products in MongoDB if available
-    try {
-      const dbProducts = await Product.find({}).limit(50);
-      if (dbProducts && dbProducts.length > 0) {
-        const masterIds = new Set(results.map((m) => m._id));
-        dbProducts.forEach((p) => {
-          const id = p._id.toString();
-          if (!masterIds.has(id)) {
-            results.push({
-              _id: id,
-              title: p.title,
-              description: p.description,
-              brand: p.brand || '',
-              tags: p.tags || [],
-              categoryName: p.category?.name || 'General',
-              categorySlug: p.category?.slug || 'general',
-              originalPrice: p.originalPrice,
-              price: p.price,
-              studentPrice: p.studentPrice,
-              image: p.image || p.images?.[0] || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=80',
-              stock: p.stock || 10,
-              rating: p.rating || 4.5,
-              numReviews: p.numReviews || 100,
-              isStudentDeal: p.isStudentDeal !== false,
-            });
-          }
-        });
-      }
-    } catch (e) {
-      // DB offline - Master Catalog handles everything smoothly
+    if (category && category !== 'All') {
+      const escapedCat = category.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      query.$or = [
+        { categoryName: new RegExp(`^${escapedCat}$`, 'i') },
+        { categorySlug: new RegExp(`^${escapedCat}$`, 'i') },
+        { categoryName: new RegExp(escapedCat, 'i') },
+      ];
     }
 
-    // 0. Special: "all" or "all products" query returns entire master catalog
-    const isAllSearch = search && ['all', 'everything', 'all products', 'all product', 'all deals', 'all items'].includes(search.toLowerCase().trim());
-
-    // 1. Filter by Category if selected (unless user explicitly searched "all")
-    if (!isAllSearch && category && category !== 'All') {
-      const catLower = category.toLowerCase();
-      results = results.filter((p) => {
-        const pCat = (p.categoryName || '').toLowerCase();
-        const pSlug = (p.categorySlug || '').toLowerCase();
-        return pCat.includes(catLower) || pSlug.includes(catLower) || catLower.includes(pCat);
-      });
-
-      // Agar category mein 0 results mile, toh dynamically generate karo taaki empty na dikhe
-      if (results.length === 0) {
-        results = generateDynamicProducts(category);
-      }
+    if (subcategory && subcategory !== 'All') {
+      query.subcategory = new RegExp(subcategory.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     }
 
-    // 2. Flipkart Smart Search Filter (Exact match + Synonyms + Tags + Brand)
-    if (!isAllSearch && search && search.trim()) {
-      const searchTerms = expandQueryWords(search);
+    if (brand && brand !== 'All') {
+      query.brand = new RegExp(`^${brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    }
 
-      results = results.filter((item) => {
-        const title = (item.title || '').toLowerCase();
-        const desc = (item.description || '').toLowerCase();
-        const brand = (item.brand || '').toLowerCase();
-        const cat = (item.categoryName || '').toLowerCase();
-        const tags = Array.isArray(item.tags) ? item.tags.join(' ').toLowerCase() : '';
-        const haystack = `${title} ${desc} ${brand} ${cat} ${tags}`;
-
-        // Return true if ANY expanded synonym or search term matches this product
-        return searchTerms.some((term) => haystack.includes(term));
-      });
-
-      // 🌟 UNIVERSAL SEARCH ENGINE: Agar static catalog mein 0 results mile,
-      // toh Flipkart ke jaisa realistic high-quality matching products dynamically generate karo!
-      if (results.length === 0) {
-        results = generateDynamicProducts(search);
+    if (!isAllSearch && searchTerm) {
+      const terms = expandQueryWords(searchTerm).slice(0, 12);
+      const regexPattern = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+      const regex = new RegExp(regexPattern, 'i');
+      const searchConditions = [
+        { title: regex },
+        { brand: regex },
+        { modelNumber: regex },
+        { sku: regex },
+        { categoryName: regex },
+        { subcategory: regex },
+        { description: regex },
+        { tags: regex },
+      ];
+      if (query.$or) {
+        query.$and = [{ $or: query.$or }, { $or: searchConditions }];
+        delete query.$or;
+      } else {
+        query.$or = searchConditions;
       }
     }
 
-    // 3. Sorting
-    if (sort === 'price-low') {
-      results.sort((a, b) => a.price - b.price);
-    } else if (sort === 'price-high') {
-      results.sort((a, b) => b.price - a.price);
-    } else if (sort === 'rating') {
-      results.sort((a, b) => b.rating - a.rating);
-    }
+    let sortObj = { createdAt: -1 };
+    if (sort === 'price-low' || sort === 'price_asc') sortObj = { price: 1 };
+    else if (sort === 'price-high' || sort === 'price_desc') sortObj = { price: -1 };
+    else if (sort === 'rating' || sort === 'rating_desc') sortObj = { rating: -1, numReviews: -1 };
+    else if (sort === 'discount') sortObj = { discountPercent: -1 };
 
-    res.status(200).json({
+    const safeLimit = Math.min(200, Math.max(1, Number(limit) || 60));
+    const safePage = Math.max(1, Number(page) || 1);
+    const skip = (safePage - 1) * safeLimit;
+
+    const [totalProducts, products] = await Promise.all([
+      Product.countDocuments(query),
+      Product.find(query).sort(sortObj).skip(skip).limit(safeLimit).lean(),
+    ]);
+
+    return res.status(200).json({
       success: true,
-      count: results.length,
-      totalProducts: results.length,
-      products: results,
+      count: products.length,
+      totalProducts,
+      page: safePage,
+      totalPages: Math.ceil(totalProducts / safeLimit) || 1,
+      products,
     });
   } catch (error) {
     console.error('getProducts error:', error);
-    res.status(200).json({
-      success: true,
-      count: MASTER_PRODUCTS.length,
-      totalProducts: MASTER_PRODUCTS.length,
-      products: MASTER_PRODUCTS,
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to load products from database',
+      error: error.message,
     });
   }
 };
 
-// @desc    Get single product by ID (Flipkart Product Details Page)
+// @desc    Get single product by ID or SKU (with variants, seller, price history & inventory)
 // @route   GET /api/products/:id
 exports.getProductById = async (req, res) => {
   try {
     const { id } = req.params;
+    let product = null;
 
-    // 1. Check in Master Products first
-    const masterFound = MASTER_PRODUCTS.find((p) => p._id === id);
-    if (masterFound) {
-      return res.status(200).json({ success: true, product: masterFound });
+    if (mongoose.Types.ObjectId.isValid(id)) {
+      product = await Product.findById(id).populate('sellerId').populate('supplierId').lean();
     }
 
-    // 2. Check in Dynamic Products Cache
-    if (DYNAMIC_PRODUCTS_CACHE.has(id)) {
-      return res.status(200).json({ success: true, product: DYNAMIC_PRODUCTS_CACHE.get(id) });
+    if (!product) {
+      product = await Product.findOne({ sku: String(id).trim().toUpperCase() })
+        .populate('sellerId')
+        .populate('supplierId')
+        .lean();
     }
 
-    // 3. If dynamic product ID pattern (dyn_query_index), regenerate if server restarted
-    if (typeof id === 'string' && id.startsWith('dyn_')) {
-      const parts = id.split('_');
-      const queryPart = parts[1] || 'Product';
-      generateDynamicProducts(queryPart);
-      if (DYNAMIC_PRODUCTS_CACHE.has(id)) {
-        return res.status(200).json({ success: true, product: DYNAMIC_PRODUCTS_CACHE.get(id) });
-      }
+    if (!product) {
+      return res.status(404).json({ success: false, message: 'Product not found' });
     }
 
-    // 4. Try MongoDB
-    try {
-      const p = await Product.findById(id);
-      if (p) {
-        return res.status(200).json({ success: true, product: p });
-      }
-    } catch (e) {}
+    const [variants, priceHistory, inventory] = await Promise.all([
+      ProductVariant.find({ productId: product._id, isActive: true }).sort({ isDefault: -1, createdAt: 1 }).lean(),
+      PriceHistory.find({ productId: product._id }).sort({ recordedAt: -1 }).limit(12).lean(),
+      Inventory.findOne({ productId: product._id }).lean(),
+    ]);
 
-    return res.status(404).json({ success: false, message: 'Product not found' });
+    return res.status(200).json({
+      success: true,
+      product: {
+        ...product,
+        seller: product.sellerId || { name: product.sellerName || 'NEXO Verified Retail', isVerified: true },
+        supplier: product.supplierId || null,
+        variants,
+        priceHistory,
+        inventory,
+      },
+    });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
 
-// @desc    Create new product (Admin)
+// @desc    Create new product (Admin - strictly persisted in MongoDB & synced)
 // @route   POST /api/products
 exports.createProduct = async (req, res) => {
   try {
-    const newProd = {
-      _id: `prod_${Date.now()}`,
-      ...req.body,
-      createdAt: new Date(),
-    };
-    MASTER_PRODUCTS.unshift(newProd);
+    const {
+      title,
+      description,
+      brand = '',
+      modelNumber = '',
+      sku,
+      originalPrice,
+      price,
+      studentPrice,
+      categoryName = 'Other Products',
+      subcategory = '',
+      stock = 0,
+      image = '',
+      images = [],
+      color = '',
+      size = '',
+      specifications = {},
+      tags = [],
+      warrantyInfo = '',
+      deliveryInfo = '',
+      sellerName = 'NEXO Verified Retail',
+      sourceProvider = 'manual_admin',
+      variants = [],
+    } = req.body;
 
-    try {
-      await Product.create(req.body);
-    } catch (e) {}
+    if (!title || !originalPrice || !price) {
+      return res.status(400).json({
+        success: false,
+        message: 'Title, MRP (originalPrice), and Selling Price (price) are required.',
+      });
+    }
 
-    res.status(201).json({ success: true, product: newProd });
+    if (Number(price) > Number(originalPrice)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Selling price cannot exceed MRP (originalPrice).',
+      });
+    }
+
+    const cleanSku = (sku || `NEXO-${Date.now()}`).trim().toUpperCase();
+    const duplicate = await Product.findOne({ sku: cleanSku });
+    if (duplicate) {
+      return res.status(409).json({
+        success: false,
+        message: `Duplicate SKU detected: ${cleanSku} already exists.`,
+      });
+    }
+
+    const categoryDoc = await Category.findOne({
+      name: new RegExp(`^${categoryName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+    });
+
+    const newProduct = new Product({
+      sku: cleanSku,
+      title: title.trim(),
+      description: (description || title).trim(),
+      brand: brand.trim(),
+      modelNumber: modelNumber.trim(),
+      modelName: modelNumber.trim(),
+      category: categoryDoc ? categoryDoc._id : null,
+      categoryName: categoryDoc ? categoryDoc.name : categoryName,
+      categorySlug: categoryDoc ? categoryDoc.slug : categoryName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      subcategory: subcategory.trim(),
+      originalPrice: Number(originalPrice),
+      price: Number(price),
+      studentPrice: studentPrice != null && studentPrice !== '' ? Number(studentPrice) : Number(price),
+      stock: Number(stock) || 0,
+      verifiedStock: true,
+      image: image || (Array.isArray(images) && images[0]) || '',
+      images: Array.isArray(images) && images.length > 0 ? images : image ? [image] : [],
+      color,
+      size,
+      specifications,
+      tags: Array.isArray(tags) ? tags : [],
+      warrantyInfo,
+      deliveryInfo,
+      sellerName,
+      sourceProvider,
+      priceStatus: 'verified',
+      lastPriceUpdatedAt: new Date(),
+      hasVariants: Array.isArray(variants) && variants.length > 0,
+      availableColors: [...new Set(variants.map((v) => v.color).filter(Boolean))],
+      availableSizes: [...new Set(variants.map((v) => v.size).filter(Boolean))],
+      isSearchable: false,
+    });
+
+    const saved = await newProduct.save();
+
+    // Save Inventory & initial PriceHistory
+    await Inventory.create({
+      productId: saved._id,
+      sku: saved.sku,
+      quantityAvailable: saved.stock,
+      verifiedStock: true,
+      lastVerifiedAt: new Date(),
+    });
+
+    await PriceHistory.create({
+      productId: saved._id,
+      sku: saved.sku,
+      mrp: saved.originalPrice,
+      sellingPrice: saved.price,
+      discountPercent: saved.discountPercent,
+      sourceProvider: saved.sourceProvider,
+      changedBy: 'admin',
+      reason: 'manual_creation',
+    });
+
+    // Save variants if supplied
+    if (Array.isArray(variants) && variants.length > 0) {
+      for (const v of variants) {
+        if (v.sku && v.sellingPrice > 0) {
+          await ProductVariant.create({
+            productId: saved._id,
+            sku: String(v.sku).trim().toUpperCase(),
+            title: v.title || `${saved.title} ${v.color || ''} ${v.size || ''}`.trim(),
+            color: v.color || '',
+            size: v.size || '',
+            storage: v.storage || '',
+            ram: v.ram || '',
+            mrp: Number(v.mrp || saved.originalPrice),
+            sellingPrice: Number(v.sellingPrice),
+            stock: Number(v.stock || 0),
+            images: Array.isArray(v.images) ? v.images : [],
+            isDefault: Boolean(v.isDefault),
+          });
+        }
+      }
+    }
+
+    return res.status(201).json({ success: true, product: saved });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
 

@@ -88,7 +88,27 @@ export default function AdminDashboard() {
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: '10px' }}>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <Link
+              to="/admin/catalog"
+              style={{
+                backgroundColor: '#2874F0',
+                color: '#FFFFFF',
+                border: '1px solid #1D4ED8',
+                padding: '10px 16px',
+                borderRadius: '8px',
+                fontSize: '0.85rem',
+                fontWeight: '700',
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}
+            >
+              <Package size={16} />
+              <span>Universal Product Catalog Hub</span>
+            </Link>
+
             <Link
               to="/admin/verify-students"
               style={{

@@ -51,6 +51,18 @@ export default function SearchResults() {
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [addedItemMap, setAddedItemMap] = useState({});
   const [wishlistMap, setWishlistMap] = useState({});
+  const [dynamicCategories, setDynamicCategories] = useState(['All']);
+
+  useEffect(() => {
+    apiClient
+      .get('/catalog/categories')
+      .then((res) => {
+        if (res.data?.success && Array.isArray(res.data?.tree)) {
+          setDynamicCategories(['All', ...res.data.tree.map((c) => c.name)]);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Sync state from URL query parameters
   useEffect(() => {
@@ -172,29 +184,18 @@ export default function SearchResults() {
     navigate(searchQuery ? `/search?q=${encodeURIComponent(searchQuery)}` : '/search');
   };
 
-  // Popular filter brand options
-  const filterBrandOptions = [
-    'Apple', 'Samsung', 'boAt', 'Sony', 'Canon', 'Hero', 'Firefox',
-    'Puma', 'Asian', 'Nike', 'Philips', 'Logitech', 'Bajaj', 'Pigeon',
-    'Milton', 'Noise', 'Classmate', "Levi's", 'Roadster', 'SG', 'Boldfit'
-  ];
+  // Dynamic brand options from Meilisearch facets + fallback
+  const facetBrands = facets?.brand ? Object.keys(facets.brand) : [];
+  const filterBrandOptions =
+    facetBrands.length > 0
+      ? [...new Set([...selectedBrands, ...facetBrands])]
+      : [
+          'Apple', 'Samsung', 'Redmi', 'boAt', 'Sony', 'Canon', 'Hero', 'Firefox',
+          'Puma', 'Asian', 'Nike', 'Philips', 'Logitech', 'Bajaj', 'Pigeon',
+          'Milton', 'Noise', 'Classmate', "Levi's", 'Roadster', 'SG', 'Boldfit',
+        ];
 
-  const categoryOptions = [
-    'All',
-    'Cycles & Fitness',
-    'Cameras & Photography',
-    'Audio & Wearables',
-    'Laptops',
-    'Mobiles & Accessories',
-    'Hostel Appliances',
-    'Personal Grooming',
-    'Sports & Fitness',
-    'Footwear & Shoes',
-    'Bags & Backpacks',
-    'Fashion & Apparel',
-    'Watches & Wearables',
-    'Study & Stationery',
-  ];
+  const categoryOptions = dynamicCategories;
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#F1F3F6', display: 'flex', flexDirection: 'column' }}>

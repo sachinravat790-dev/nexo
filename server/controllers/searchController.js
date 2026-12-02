@@ -21,15 +21,18 @@ const POPULAR_SEARCH_QUERIES = [
 /**
  * MongoDB Fallback Search Engine (when Meilisearch is starting up or unavailable)
  */
-async function fallbackMongoSearch({ q, category, brand, minPrice, maxPrice, rating, inStock, color, sort, page = 1, limit = 16 }) {
-  const query = {};
+async function fallbackMongoSearch({ q, category, subcategory, brand, minPrice, maxPrice, rating, discount, inStock, color, sort, page = 1, limit = 16 }) {
+  const query = { isActive: true };
 
   if (q && q.trim()) {
     const regex = new RegExp(q.trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&'), 'i');
     query.$or = [
       { title: regex },
       { brand: regex },
+      { sku: regex },
+      { modelNumber: regex },
       { categoryName: regex },
+      { subcategory: regex },
       { tags: regex },
       { description: regex },
       { modelName: regex },
@@ -37,8 +40,11 @@ async function fallbackMongoSearch({ q, category, brand, minPrice, maxPrice, rat
   }
 
   if (category && category !== 'All') {
-    query.$or = query.$or || [];
-    query.categoryName = new RegExp(category, 'i');
+    query.categoryName = new RegExp(category.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&'), 'i');
+  }
+
+  if (subcategory && subcategory !== 'All') {
+    query.subcategory = new RegExp(subcategory.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&'), 'i');
   }
 
   if (brand && brand !== 'All') {
@@ -53,6 +59,10 @@ async function fallbackMongoSearch({ q, category, brand, minPrice, maxPrice, rat
     query.price = {};
     if (minPrice != null && !isNaN(minPrice)) query.price.$gte = Number(minPrice);
     if (maxPrice != null && !isNaN(maxPrice)) query.price.$lte = Number(maxPrice);
+  }
+
+  if (discount != null && !isNaN(discount)) {
+    query.discountPercent = { $gte: Number(discount) };
   }
 
   if (rating != null && !isNaN(rating)) {
@@ -71,6 +81,7 @@ async function fallbackMongoSearch({ q, category, brand, minPrice, maxPrice, rat
   if (sort === 'price_asc' || sort === 'price-low') sortOption = { price: 1 };
   else if (sort === 'price_desc' || sort === 'price-high') sortOption = { price: -1 };
   else if (sort === 'rating_desc' || sort === 'rating') sortOption = { rating: -1 };
+  else if (sort === 'discount_desc') sortOption = { discountPercent: -1 };
 
   const skip = (Math.max(1, Number(page)) - 1) * Number(limit);
   const total = await Product.countDocuments(query);
@@ -95,10 +106,12 @@ exports.searchProducts = async (req, res) => {
     const {
       q = '',
       category,
+      subcategory,
       brand,
       minPrice,
       maxPrice,
       rating,
+      discount,
       inStock,
       color,
       sort,
@@ -124,10 +137,12 @@ exports.searchProducts = async (req, res) => {
         searchResult = await meilisearchService.search({
           q: searchKeyword,
           category,
+          subcategory,
           brand,
           minPrice: effectiveMinPrice,
           maxPrice: effectiveMaxPrice,
           rating,
+          discount,
           inStock,
           color,
           sort,
@@ -142,10 +157,12 @@ exports.searchProducts = async (req, res) => {
       searchResult = await fallbackMongoSearch({
         q: searchKeyword,
         category,
+        subcategory,
         brand,
         minPrice: effectiveMinPrice,
         maxPrice: effectiveMaxPrice,
         rating,
+        discount,
         inStock,
         color,
         sort,

@@ -25,9 +25,21 @@ import {
 export default function Home() {
   const location = useLocation();
   const [products, setProducts] = useState([]);
+  const [categoriesList, setCategoriesList] = useState([{ name: 'All' }]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
+
+  useEffect(() => {
+    apiClient
+      .get('/catalog/categories')
+      .then((res) => {
+        if (res.data?.success && Array.isArray(res.data?.tree)) {
+          setCategoriesList([{ name: 'All', _id: 'all' }, ...res.data.tree]);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const fetchProducts = (query = '', category = 'All') => {
     setLoading(true);
@@ -204,7 +216,7 @@ export default function Home() {
           </div>
         </div>
 
-        {/* 2. CATEGORY FILTER PILLS (Flipkart Departments) */}
+        {/* 2. DYNAMIC UNIVERSAL CATEGORY FILTER PILLS */}
         <div style={{
           display: 'flex',
           gap: '8px',
@@ -212,9 +224,9 @@ export default function Home() {
           paddingBottom: '12px',
           marginBottom: '18px'
         }}>
-          {categories.map((cat) => (
+          {categoriesList.map((cat) => (
             <button
-              key={cat.name}
+              key={cat._id || cat.name}
               onClick={() => handleCategoryClick(cat.name)}
               style={{
                 display: 'flex',
@@ -233,8 +245,18 @@ export default function Home() {
                 transition: 'all 0.15s ease'
               }}
             >
-              {cat.icon}
               <span>{cat.name}</span>
+              {cat.productCount > 0 && (
+                <span style={{
+                  fontSize: '0.7rem',
+                  backgroundColor: selectedCategory === cat.name ? 'rgba(255,255,255,0.2)' : '#F1F5F9',
+                  color: selectedCategory === cat.name ? '#FFF' : '#64748B',
+                  padding: '1px 6px',
+                  borderRadius: '999px'
+                }}>
+                  {cat.productCount}
+                </span>
+              )}
             </button>
           ))}
         </div>
