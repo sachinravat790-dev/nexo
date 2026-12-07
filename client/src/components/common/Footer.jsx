@@ -102,7 +102,7 @@ export default function Footer() {
           flexWrap: 'wrap'
         }}>
           <div style={{ fontSize: '1.6rem', fontWeight: '900', color: '#FFF', letterSpacing: '-0.5px' }}>
-            nexo<span style={{ color: '#FF9900' }}>.in</span>
+            nexo
           </div>
 
           <div style={{
@@ -141,7 +141,7 @@ export default function Footer() {
           <Link to="/admin/dashboard" style={{ color: '#38BDF8', textDecoration: 'none' }}>Admin Operations Hub</Link>
           <Link to="/admin/verify-students" style={{ color: '#93C5FD', textDecoration: 'none' }}>Verify Students</Link>
         </div>
-        <div>© 2026 NEXO.in, Inc. or its affiliates. All rights reserved. Built for College Students across India.</div>
+        <div>© 2026 NEXO, Inc. or its affiliates. All rights reserved. Built for College Students across India.</div>
       </div>
     </footer>
   );

@@ -241,7 +241,7 @@ export default function Navbar({ onSearch }) {
         {/* Brand Logo */}
         <Link to="/" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', padding: '4px 4px' }}>
           <span style={{ fontSize: '1.6rem', fontWeight: '900', letterSpacing: '-0.5px', color: '#FFF' }}>
-            nexo<span style={{ color: '#FF9900' }}>.in</span>
+            nexo
           </span>
         </Link>
 
@@ -267,7 +267,7 @@ export default function Navbar({ onSearch }) {
               borderRadius: '6px',
               overflow: 'hidden',
               backgroundColor: '#FFFFFF',
-              boxShadow: isFocused ? '0 0 0 3px #FF9900' : 'none',
+              boxShadow: isFocused ? '0 0 0 3px #2563EB' : 'none',
               transition: 'box-shadow 0.2s',
               alignItems: 'center',
             }}
@@ -335,7 +335,7 @@ export default function Navbar({ onSearch }) {
             <button
               type="submit"
               style={{
-                backgroundColor: '#FEBD69',
+                backgroundColor: '#2563EB',
                 border: 'none',
                 width: '45px',
                 height: '100%',
@@ -347,7 +347,7 @@ export default function Navbar({ onSearch }) {
               }}
               title="Search"
             >
-              <Search size={20} color="#333" />
+              <Search size={20} color="#FFFFFF" />
             </button>
           </form>
 
