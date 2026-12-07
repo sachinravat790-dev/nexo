@@ -166,7 +166,7 @@ export default function Home() {
 
             <h1 style={{ fontSize: '2.2rem', fontWeight: '800', lineHeight: '1.2', letterSpacing: '-0.5px' }}>
               Shop Smart. Live Better.<br />
-              <span style={{ color: '#818CF8' }}>Flipkart Market Prices + Student Savings</span>
+              <span style={{ color: '#818CF8' }}>Best Market Prices + Student Savings</span>
             </h1>
 
             <p style={{ color: '#C7D2FE', fontSize: '0.95rem', marginTop: '10px', lineHeight: '1.6' }}>
@@ -322,7 +322,7 @@ export default function Home() {
                 : 'Top Verified Deals on NEXO'}
             </h2>
             <p style={{ fontSize: '0.8rem', color: '#64748B', margin: '3px 0 0 0' }}>
-              Flipkart India Selling Prices • Exclusive Verified Student Discounts
+              Authentic Indian Selling Prices • Exclusive Verified Student Discounts
             </p>
           </div>
 
