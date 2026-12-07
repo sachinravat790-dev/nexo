@@ -8,6 +8,7 @@
     "dev": "nodemon server.js",
     "reindex": "node scripts/syncMeilisearch.js",
     "seed:universal": "node scripts/seedUniversalCatalog.js",
+    "seed:48": "node scripts/populateAll48Categories.js",
     "test:search": "node tests/searchIntegration.test.js",
     "test:universal": "node tests/universalCatalog.test.js"
   },
