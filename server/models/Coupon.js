@@ -16,23 +16,58 @@ const couponSchema = new mongoose.Schema(
     discountType: {
       type: String,
       enum: ['percentage', 'flat'],
-      default: 'flat', // 'flat' ₹ off ya 'percentage' % off
+      default: 'flat',
     },
     discountValue: {
       type: Number,
-      required: true, // e.g. 500 (₹500 off) ya 10 (10% off)
+      required: true,
     },
     minOrderValue: {
       type: Number,
-      default: 0, // Minimum cart value required to use coupon
+      default: 0,
     },
     maxDiscount: {
       type: Number,
-      default: null, // Cap for percentage discounts (e.g. max ₹1500)
+      default: null,
     },
     isStudentOnly: {
       type: Boolean,
-      default: true, // Sirf verified student role wale use kar sakte hain
+      default: false,
+    },
+    // Private Buyer-Seller Bargain Locking Fields
+    isPrivateBargain: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    assignedToUserId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+      index: true,
+    },
+    sellerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Seller',
+      default: null,
+    },
+    applicableProductId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Product',
+      default: null,
+    },
+    bargainThreadId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'BargainThread',
+      default: null,
+    },
+    usageLimit: {
+      type: Number,
+      default: null, // 1 for private single-use bargain coupons
+    },
+    usedCount: {
+      type: Number,
+      default: 0,
     },
     isActive: {
       type: Boolean,
@@ -40,11 +75,10 @@ const couponSchema = new mongoose.Schema(
     },
     expiresAt: {
       type: Date,
-      default: () => new Date(+new Date() + 30 * 24 * 60 * 60 * 1000), // Default 30 days validity
+      default: () => new Date(+new Date() + 30 * 24 * 60 * 60 * 1000),
     },
   },
   { timestamps: true }
 );
 
 module.exports = mongoose.model('Coupon', couponSchema);
-

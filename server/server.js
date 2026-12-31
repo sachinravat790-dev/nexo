@@ -64,6 +64,10 @@ app.use('/api/admin/catalog', catalogAdminRoutes);
 const sellerRoutes = require('./routes/sellerRoutes');
 app.use('/api/seller', sellerRoutes);
 
+// Buyer-Seller Bargain Chat & Private Coupon Routes
+const bargainRoutes = require('./routes/bargainRoutes');
+app.use('/api/bargain', bargainRoutes);
+
 // Database Connection (Async - Will not crash server if disconnected)
 const { initMeilisearchIndex } = require('./config/meilisearch');
 const connectDB = async () => {

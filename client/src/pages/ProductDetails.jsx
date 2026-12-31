@@ -17,11 +17,13 @@ import {
   Clock,
   TrendingDown,
   PackageCheck,
-  AlertCircle
+  AlertCircle,
+  MessageSquare
 } from 'lucide-react';
 import Navbar from '../components/common/Navbar';
 import Footer from '../components/common/Footer';
 import ProductCard from '../components/product/ProductCard';
+import BargainChatModal from '../components/bargain/BargainChatModal';
 import { useCart } from '../context/CartContext';
 import apiClient from '../api/apiClient';
 
@@ -39,6 +41,7 @@ export default function ProductDetails() {
   const [pincode, setPincode] = useState('452020');
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [similarProducts, setSimilarProducts] = useState([]);
+  const [isBargainOpen, setIsBargainOpen] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -112,7 +115,13 @@ export default function ProductDetails() {
             <h3 style={{ fontSize: '1.1rem', fontWeight: '600', color: '#1E293B' }}>Loading Product Details...</h3>
           </div>
         </div>
-        <Footer />
+        <BargainChatModal
+        product={product}
+        isOpen={isBargainOpen}
+        onClose={() => setIsBargainOpen(false)}
+      />
+
+      <Footer />
         <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
       </div>
     );
@@ -160,7 +169,13 @@ export default function ProductDetails() {
             </Link>
           </div>
         </div>
-        <Footer />
+        <BargainChatModal
+        product={product}
+        isOpen={isBargainOpen}
+        onClose={() => setIsBargainOpen(false)}
+      />
+
+      <Footer />
       </div>
     );
   }
@@ -465,8 +480,7 @@ export default function ProductDetails() {
                   color: product.priceStatus === 'verified' ? '#047857' : '#B45309',
                 }}
               >
-                Source: {product.sourceProvider || 'catalog'} •{' '}
-                {product.priceStatus === 'verified' ? 'Verified Price' : product.priceStatus || 'Verified'}
+                Verified Price
               </span>
             </div>
 
@@ -624,6 +638,46 @@ export default function ProductDetails() {
                 )}
               </div>
 
+              {/* Direct Seller Bargain Chat CTA */}
+              {inStock && (
+                <div
+                  style={{
+                    marginTop: '12px',
+                    paddingTop: '12px',
+                    borderTop: '1px solid #E2E8F0',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '10px',
+                  }}
+                >
+                  <div style={{ fontSize: '0.8rem', color: '#334155' }}>
+                    <strong>Want a better deal?</strong> Chat directly with the seller for a private discount coupon.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsBargainOpen(true)}
+                    style={{
+                      backgroundColor: '#0F172A',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      borderRadius: '8px',
+                      padding: '8px 14px',
+                      fontSize: '0.82rem',
+                      fontWeight: '700',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                    }}
+                  >
+                    <MessageSquare size={15} color="#60A5FA" />
+                    <span>Bargain with Seller</span>
+                  </button>
+                </div>
+              )}
+
               {(product.warrantyInfo || product.deliveryInfo) && (
                 <div style={{ display: 'flex', gap: '16px', marginTop: '10px', flexWrap: 'wrap', fontSize: '0.8rem', color: '#334155' }}>
                   {product.warrantyInfo && (
@@ -736,6 +790,12 @@ export default function ProductDetails() {
           </div>
         )}
       </main>
+
+      <BargainChatModal
+        product={product}
+        isOpen={isBargainOpen}
+        onClose={() => setIsBargainOpen(false)}
+      />
 
       <Footer />
     </div>

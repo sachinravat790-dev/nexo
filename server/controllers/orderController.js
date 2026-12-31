@@ -1,4 +1,8 @@
 const Order = require('../models/Order');
+const Product = require('../models/Product');
+const Coupon = require('../models/Coupon');
+const BargainThread = require('../models/BargainThread');
+const { validateAndComputeCoupon } = require('./couponController');
 const mongoose = require('mongoose');
 
 // In-Memory Orders store for local resilience
@@ -40,18 +44,85 @@ exports.createOrder = async (req, res) => {
       req.user &&
       (req.user.role === 'student' || req.user.studentDetails?.verificationStatus === 'approved');
 
-    // 3. Price Calculation
+    // 3. Server-Side Price & Stock Verification (never trust client-forged item price or discount)
     let itemsPrice = 0;
     let studentPriceTotal = 0;
+    const verifiedOrderItems = [];
 
-    orderItems.forEach((item) => {
-      itemsPrice += Number(item.price) * Number(item.quantity);
-      studentPriceTotal += Number(item.studentPrice || item.price) * Number(item.quantity);
-    });
+    for (const rawItem of orderItems) {
+      const qty = Math.max(1, Math.min(50, Math.floor(Number(rawItem.quantity) || 1)));
+      let unitPrice = Math.max(0, Number(rawItem.price) || 0);
+      let unitStudentPrice = Math.max(0, Number(rawItem.studentPrice || unitPrice));
+      let itemName = rawItem.name;
+      let itemImage = rawItem.image;
+
+      if (mongoose.connection.readyState === 1 && mongoose.Types.ObjectId.isValid(String(rawItem.product))) {
+        const dbProduct = await Product.findById(rawItem.product).select('price studentPrice title image stock inStock').lean();
+        if (dbProduct) {
+          unitPrice = dbProduct.price;
+          unitStudentPrice = dbProduct.studentPrice != null ? dbProduct.studentPrice : dbProduct.price;
+          itemName = dbProduct.title || itemName;
+          itemImage = dbProduct.image || itemImage;
+        }
+      }
+
+      itemsPrice += unitPrice * qty;
+      studentPriceTotal += unitStudentPrice * qty;
+      verifiedOrderItems.push({
+        product: rawItem.product,
+        name: itemName,
+        quantity: qty,
+        image: itemImage,
+        price: unitPrice,
+        studentPrice: unitStudentPrice,
+      });
+    }
 
     const activeBasePrice = isStudent ? studentPriceTotal : itemsPrice;
     const studentSavings = isStudent ? Math.max(0, itemsPrice - studentPriceTotal) : 0;
-    const verifiedCouponDiscount = Number(couponDiscount) || 0;
+
+    let verifiedCouponDiscount = 0;
+    let redeemedPrivateCouponDoc = null;
+
+    if (couponCode) {
+      const couponCheck = await validateAndComputeCoupon({
+        code: couponCode,
+        cartTotal: activeBasePrice,
+        cartItems: verifiedOrderItems,
+        user: req.user,
+      });
+      if (!couponCheck.ok) {
+        return res.status(couponCheck.status || 400).json({
+          success: false,
+          message: couponCheck.message,
+        });
+      }
+      verifiedCouponDiscount = couponCheck.coupon.discountAmount;
+      if (couponCheck.couponDoc && couponCheck.couponDoc.isPrivateBargain) {
+        // Atomic single-use redemption so concurrent requests cannot double-spend a bargain coupon
+        const consumed = await Coupon.findOneAndUpdate(
+          {
+            _id: couponCheck.couponDoc._id,
+            assignedToUserId: req.user._id,
+            isActive: true,
+            $or: [{ usageLimit: null }, { $expr: { $lt: ['$usedCount', '$usageLimit'] } }],
+          },
+          { $inc: { usedCount: 1 }, $set: { isActive: false } },
+          { returnDocument: 'after' }
+        );
+        if (!consumed) {
+          return res.status(409).json({
+            success: false,
+            message: 'This private bargain coupon has already been redeemed.',
+          });
+        }
+        redeemedPrivateCouponDoc = consumed;
+      }
+    } else if (couponDiscount) {
+      // Never accept unverified discount without a valid couponCode
+      verifiedCouponDiscount = 0;
+    }
+
     const totalPrice = Math.max(0, activeBasePrice - verifiedCouponDiscount);
 
     // 4. Create and Save Order
@@ -59,13 +130,13 @@ exports.createOrder = async (req, res) => {
 
     const orderPayload = {
       user: req.user._id,
-      orderItems,
+      orderItems: verifiedOrderItems,
       shippingAddress,
       paymentMethod: paymentMethod || 'COD',
       paymentStatus: paymentMethod === 'UPI' ? 'paid' : 'pending',
       itemsPrice,
       studentSavings,
-      couponCode: couponCode || null,
+      couponCode: couponCode ? String(couponCode).trim().toUpperCase() : null,
       couponDiscount: verifiedCouponDiscount,
       shippingPrice: 0,
       totalPrice,
@@ -88,6 +159,19 @@ exports.createOrder = async (req, res) => {
     if (mongoose.connection.readyState === 1 && mongoose.Types.ObjectId.isValid(String(req.user._id))) {
       try {
         const order = await Order.create(orderPayload);
+        if (redeemedPrivateCouponDoc?.bargainThreadId) {
+          await BargainThread.findByIdAndUpdate(redeemedPrivateCouponDoc.bargainThreadId, {
+            $set: { status: 'converted', lastMessageAt: new Date() },
+            $push: {
+              messages: {
+                senderRole: 'system',
+                senderName: 'NEXO System',
+                messageType: 'system',
+                text: `Order placed! Private coupon ${redeemedPrivateCouponDoc.code} was redeemed.`,
+              },
+            },
+          }).catch(() => {});
+        }
         memoryOrders.unshift(order);
         return res.status(201).json({
           success: true,

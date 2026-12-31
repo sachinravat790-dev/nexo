@@ -13,6 +13,7 @@ import Checkout from './pages/Checkout';
 import MyOrders from './pages/MyOrders';
 import ProductDetails from './pages/ProductDetails';
 import SearchResults from './pages/SearchResults';
+import BargainChats from './pages/BargainChats';
 
 function App() {
   return (
@@ -39,8 +40,9 @@ function App() {
             {/* 4. Campus Checkout (Day 7) */}
             <Route path="/checkout" element={<Checkout />} />
 
-            {/* 5. Order Tracking & History (Day 7) */}
+            {/* 5. Order Tracking & Buyer Bargains */}
             <Route path="/orders" element={<MyOrders />} />
+            <Route path="/bargains" element={<BargainChats />} />
 
             {/* 6. Seller & Admin Portals */}
             <Route path="/seller/dashboard" element={<SellerDashboard />} />

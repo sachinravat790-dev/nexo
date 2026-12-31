@@ -880,6 +880,9 @@ export default function Navbar({ onSearch }) {
               <Link to="/seller/dashboard?tab=orders" style={{ color: '#FFF', textDecoration: 'none' }}>
                 Incoming Orders
               </Link>
+              <Link to="/seller/dashboard?tab=bargains" style={{ color: '#34D399', fontWeight: '700', textDecoration: 'none' }}>
+                Buyer Bargains
+              </Link>
               {isAdminRole && (
                 <>
                   <Link to="/admin/catalog" style={{ color: '#FFF', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '5px' }}>
@@ -932,6 +935,11 @@ export default function Navbar({ onSearch }) {
               <span onClick={() => handleSelectQuery('notes')} style={{ cursor: 'pointer' }}>
                 Books & Notes
               </span>
+              {user && (
+                <Link to="/bargains" style={{ color: '#93C5FD', fontWeight: '700', textDecoration: 'none' }}>
+                  My Bargains
+                </Link>
+              )}
             </div>
 
             {/* Student Banner Link */}

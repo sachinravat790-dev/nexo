@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import Navbar from '../components/common/Navbar';
 import Footer from '../components/common/Footer';
 import { useCart } from '../context/CartContext';
@@ -19,6 +19,7 @@ import {
 
 export default function Checkout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { cartItems, totalItems, cartSubtotal, normalSubtotal, clearCart } = useCart();
   const { user } = useAuth();
 
@@ -68,7 +69,12 @@ export default function Checkout() {
     try {
       const res = await apiClient.post('/coupons/apply', {
         code: targetCode,
-        cartTotal: baseTotal, // 👈 Applies discount on the real actual total
+        cartTotal: baseTotal,
+        cartItems: cartItems.map((it) => ({
+          productId: it._id,
+          price: it.price,
+          quantity: it.quantity,
+        })),
       });
 
       if (res.data.success) {
@@ -83,6 +89,15 @@ export default function Checkout() {
       setCouponLoading(false);
     }
   };
+
+  // Auto-apply bargain coupon passed via ?coupon=NEXO-BG-...
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const urlCoupon = params.get('coupon');
+    if (urlCoupon && baseTotal > 0 && !appliedCoupon) {
+      handleApplyCoupon(urlCoupon);
+    }
+  }, [location.search, baseTotal]);
 
   const handleRemoveCoupon = () => {
     setAppliedCoupon(null);

@@ -1,6 +1,7 @@
 const Coupon = require('../models/Coupon');
+const Product = require('../models/Product');
 
-// 🏷️ Flipkart Style Standard Coupons
+// Standard Public Coupons
 const MASTER_COUPONS = [
   {
     code: 'STUDENT10',
@@ -41,128 +42,148 @@ const MASTER_COUPONS = [
   },
 ];
 
-// Helper: Auto-seed if coupons collection is empty in MongoDB
-const ensureCouponsSeeded = async () => {
+// Reusable server-side coupon validator (also invoked by orderController.createOrder)
+async function validateAndComputeCoupon({ code, cartTotal, cartItems = [], user }) {
+  if (!code) {
+    return { ok: false, status: 400, message: 'Please provide a coupon code or Student ID voucher' };
+  }
+
+  const numericTotal = Number(cartTotal);
+  if (!Number.isFinite(numericTotal) || numericTotal <= 0) {
+    return { ok: false, status: 400, message: 'Invalid cart total amount' };
+  }
+
+  const cleanCode = String(code).trim().toUpperCase();
+
+  // 1. Official Student Pass ID (e.g. NEXO-STU-2026-3716)
+  if (cleanCode.startsWith('NEXO-STU-')) {
+    let discountAmount = 0;
+    let slabName = '';
+
+    if (numericTotal < 499) {
+      discountAmount = Math.min(50, Math.round(numericTotal * 0.1));
+      slabName = 'Budget Essentials Slab (₹50 Off)';
+    } else if (numericTotal <= 1499) {
+      discountAmount = 150;
+      slabName = 'Lifestyle & Footwear Slab (Flat ₹150 Off)';
+    } else if (numericTotal <= 4999) {
+      discountAmount = 350;
+      slabName = 'Premium Audio & Apparel Slab (Flat ₹350 Off)';
+    } else if (numericTotal <= 24999) {
+      discountAmount = 1000;
+      slabName = 'Gadgets & Mobiles Slab (Flat ₹1,000 Off)';
+    } else {
+      discountAmount = 2500;
+      slabName = 'Laptops & Computers Slab (Flat ₹2,500 Off)';
+    }
+
+    discountAmount = Math.min(discountAmount, Math.round(numericTotal * 0.3));
+    const finalAmount = Math.max(0, numericTotal - discountAmount);
+
+    return {
+      ok: true,
+      couponDoc: null,
+      message: `🎉 Verified Student Pass '${cleanCode}' applied! You saved ₹${discountAmount.toLocaleString('en-IN')} extra.`,
+      coupon: {
+        code: cleanCode,
+        description: `Verified Student Pass - ${slabName}`,
+        discountType: 'student_pass',
+        discountValue: discountAmount,
+        discountAmount,
+        finalAmount,
+      },
+    };
+  }
+
+  // 2. Database Coupon Lookup (including private buyer-seller bargain coupons)
+  let coupon = null;
   try {
-    const count = await Coupon.countDocuments();
-    if (count === 0) {
-      await Coupon.insertMany(MASTER_COUPONS);
-      console.log('✅ Auto-seeded initial discount coupons into database');
-    }
-  } catch (err) {}
-};
+    coupon = await Coupon.findOne({ code: cleanCode });
+  } catch (e) {}
 
-// @desc    Apply and Validate a Coupon Code OR Official Student ID Voucher
-// @route   POST /api/coupons/apply
-exports.applyCoupon = async (req, res) => {
-  try {
-    const { code, cartTotal } = req.body;
+  if (!coupon) {
+    coupon = MASTER_COUPONS.find((c) => c.code === cleanCode && c.isActive);
+  }
 
-    if (!code) {
-      return res.status(400).json({ success: false, message: 'Please provide a coupon code or Student ID voucher' });
-    }
+  if (!coupon) {
+    return {
+      ok: false,
+      status: 404,
+      message: 'Invalid coupon code. Try your Student ID (NEXO-STU-...) or coupon STUDENT10!',
+    };
+  }
 
-    if (!cartTotal || cartTotal <= 0) {
-      return res.status(400).json({ success: false, message: 'Invalid cart total amount' });
-    }
+  if (!coupon.isActive) {
+    return {
+      ok: false,
+      status: 400,
+      message: 'This coupon has already been redeemed or deactivated.',
+    };
+  }
 
-    const cleanCode = code.trim().toUpperCase();
+  if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) {
+    return {
+      ok: false,
+      status: 400,
+      message: 'This coupon has expired.',
+    };
+  }
 
-    // 🎓 1. Check if user entered their Official Student Pass ID (e.g. NEXO-STU-2026-3716)
-    if (cleanCode.startsWith('NEXO-STU-')) {
-      let discountAmount = 0;
-      let slabName = '';
+  if (coupon.usageLimit != null && coupon.usedCount >= coupon.usageLimit) {
+    return {
+      ok: false,
+      status: 400,
+      message: 'This coupon has reached its maximum usage limit.',
+    };
+  }
 
-      // Safe Price-Slab Discount Calculation:
-      if (cartTotal < 499) {
-        discountAmount = Math.min(50, Math.round(cartTotal * 0.1));
-        slabName = 'Budget Essentials Slab (₹50 Off)';
-      } else if (cartTotal <= 1499) {
-        // Example: User ka ₹1,199 ka order hai -> Flat ₹150 OFF!
-        discountAmount = 150;
-        slabName = 'Lifestyle & Footwear Slab (Flat ₹150 Off)';
-      } else if (cartTotal <= 4999) {
-        discountAmount = 350;
-        slabName = 'Premium Audio & Apparel Slab (Flat ₹350 Off)';
-      } else if (cartTotal <= 24999) {
-        discountAmount = 1000;
-        slabName = 'Gadgets & Mobiles Slab (Flat ₹1,000 Off)';
-      } else {
-        discountAmount = 2500;
-        slabName = 'Laptops & Computers Slab (Flat ₹2,500 Off)';
-      }
-
-      // Max Cap Protection: discount cart value ke 30% se upar nahi jayega
-      discountAmount = Math.min(discountAmount, Math.round(cartTotal * 0.3));
-      const finalAmount = Math.max(0, cartTotal - discountAmount);
-
-      return res.status(200).json({
-        success: true,
-        message: `🎉 Verified Student Pass '${cleanCode}' applied! You saved ₹${discountAmount.toLocaleString('en-IN')} extra.`,
-        coupon: {
-          code: cleanCode,
-          description: `Verified Student Pass - ${slabName}`,
-          discountType: 'student_pass',
-          discountValue: discountAmount,
-          discountAmount,
-          finalAmount,
-        },
-      });
+  // 3. Strict Private Bargain Security Gates
+  if (coupon.isPrivateBargain) {
+    if (!user || !coupon.assignedToUserId || coupon.assignedToUserId.toString() !== user._id.toString()) {
+      return {
+        ok: false,
+        status: 403,
+        message: 'Access denied: this private bargain coupon belongs exclusively to another buyer.',
+      };
     }
 
-    // 2. Standard Discount Coupons (STUDENT10, STUDENT500, NEXO100, CAMPUSBOOST)
-    let coupon = null;
-    try {
-      coupon = await Coupon.findOne({ code: cleanCode, isActive: true });
-    } catch (e) {}
+    const itemsArray = Array.isArray(cartItems) ? cartItems : [];
+    const targetPid = coupon.applicableProductId ? coupon.applicableProductId.toString() : null;
+    const matchingCartItem = targetPid
+      ? itemsArray.find((it) => String(it.productId || it.product || it._id) === targetPid)
+      : null;
 
-    if (!coupon) {
-      coupon = MASTER_COUPONS.find((c) => c.code === cleanCode && c.isActive);
+    if (!matchingCartItem) {
+      return {
+        ok: false,
+        status: 400,
+        message: 'This private bargain coupon applies only to the specific product negotiated with the seller.',
+      };
     }
 
-    if (!coupon) {
-      return res.status(404).json({
-        success: false,
-        message: 'Invalid coupon code. Try your Student ID (NEXO-STU-...) or coupon STUDENT10!',
-      });
+    const productDoc = await Product.findById(targetPid).select('price title').lean();
+    if (!productDoc) {
+      return { ok: false, status: 404, message: 'Negotiated product is no longer available.' };
     }
 
-    // Expiry check
-    if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) {
-      return res.status(400).json({
-        success: false,
-        message: 'This coupon has expired.',
-      });
-    }
-
-    // Minimum Cart Value Check (Loss Protection)
-    if (cartTotal < coupon.minOrderValue) {
-      return res.status(400).json({
-        success: false,
-        message: `This coupon requires a minimum cart value of ₹${coupon.minOrderValue.toLocaleString(
-          'en-IN'
-        )}. Add more items to avail!`,
-      });
-    }
-
-    // Calculate discount amount with Max Cap
     let discountAmount = 0;
     if (coupon.discountType === 'flat') {
-      discountAmount = Math.min(coupon.discountValue, cartTotal);
+      discountAmount = Math.round(coupon.discountValue);
     } else if (coupon.discountType === 'percentage') {
-      discountAmount = Math.round((cartTotal * coupon.discountValue) / 100);
-      if (coupon.maxDiscount && discountAmount > coupon.maxDiscount) {
-        discountAmount = coupon.maxDiscount;
-      }
+      discountAmount = Math.round((productDoc.price * coupon.discountValue) / 100);
     }
 
-    const finalAmount = Math.max(0, cartTotal - discountAmount);
+    if (coupon.maxDiscount && discountAmount > coupon.maxDiscount) {
+      discountAmount = coupon.maxDiscount;
+    }
+    discountAmount = Math.min(discountAmount, Math.max(0, productDoc.price - 1), numericTotal);
 
-    res.status(200).json({
-      success: true,
-      message: `🎉 Coupon '${coupon.code}' applied! You saved ₹${discountAmount.toLocaleString(
-        'en-IN'
-      )} extra.`,
+    const finalAmount = Math.max(0, numericTotal - discountAmount);
+
+    return {
+      ok: true,
+      couponDoc: coupon,
+      message: `🤝 Bargain coupon '${coupon.code}' applied on ${productDoc.title}! You saved ₹${discountAmount.toLocaleString('en-IN')}.`,
       coupon: {
         code: coupon.code,
         description: coupon.description,
@@ -170,20 +191,85 @@ exports.applyCoupon = async (req, res) => {
         discountValue: coupon.discountValue,
         discountAmount,
         finalAmount,
+        isPrivateBargain: true,
       },
+    };
+  }
+
+  // 4. Standard Minimum Cart Value Check
+  if (numericTotal < (coupon.minOrderValue || 0)) {
+    return {
+      ok: false,
+      status: 400,
+      message: `This coupon requires a minimum cart value of ₹${coupon.minOrderValue.toLocaleString('en-IN')}. Add more items to avail!`,
+    };
+  }
+
+  let discountAmount = 0;
+  if (coupon.discountType === 'flat') {
+    discountAmount = Math.min(coupon.discountValue, numericTotal);
+  } else if (coupon.discountType === 'percentage') {
+    discountAmount = Math.round((numericTotal * coupon.discountValue) / 100);
+    if (coupon.maxDiscount && discountAmount > coupon.maxDiscount) {
+      discountAmount = coupon.maxDiscount;
+    }
+  }
+
+  const finalAmount = Math.max(0, numericTotal - discountAmount);
+
+  return {
+    ok: true,
+    couponDoc: coupon._id ? coupon : null,
+    message: `🎉 Coupon '${coupon.code}' applied! You saved ₹${discountAmount.toLocaleString('en-IN')} extra.`,
+    coupon: {
+      code: coupon.code,
+      description: coupon.description,
+      discountType: coupon.discountType,
+      discountValue: coupon.discountValue,
+      discountAmount,
+      finalAmount,
+    },
+  };
+}
+
+exports.validateAndComputeCoupon = validateAndComputeCoupon;
+
+// @desc    Apply and Validate a Coupon Code OR Official Student ID Voucher
+// @route   POST /api/coupons/apply
+exports.applyCoupon = async (req, res) => {
+  try {
+    const { code, cartTotal, cartItems } = req.body;
+    const result = await validateAndComputeCoupon({
+      code,
+      cartTotal,
+      cartItems,
+      user: req.user,
+    });
+
+    if (!result.ok) {
+      return res.status(result.status || 400).json({
+        success: false,
+        message: result.message,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: result.message,
+      coupon: result.coupon,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Failed to apply coupon', error: error.message });
+    return res.status(500).json({ success: false, message: 'Failed to apply coupon', error: error.message });
   }
 };
 
-// @desc    Get All Active Public Coupons
+// @desc    Get All Active Public Coupons (Private Bargain Coupons strictly excluded)
 // @route   GET /api/coupons
 exports.getAllCoupons = async (req, res) => {
   try {
     let coupons = [];
     try {
-      coupons = await Coupon.find({ isActive: true }).select(
+      coupons = await Coupon.find({ isActive: true, isPrivateBargain: { $ne: true } }).select(
         'code description discountType discountValue minOrderValue isStudentOnly expiresAt'
       );
     } catch (e) {}

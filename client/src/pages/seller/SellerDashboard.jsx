@@ -21,6 +21,9 @@ import {
   MessageSquare,
   X,
   Save,
+  Send,
+  Tag,
+  Ban,
 } from 'lucide-react';
 
 export default function SellerDashboard() {
@@ -62,6 +65,19 @@ export default function SellerDashboard() {
 
   // Edit Modal State
   const [editingProduct, setEditingProduct] = useState(null);
+
+  // Bargain Chat & Private Coupon Generator State
+  const [bargains, setBargains] = useState([]);
+  const [selectedBargainId, setSelectedBargainId] = useState(null);
+  const [activeBargain, setActiveBargain] = useState(null);
+  const [bargainReply, setBargainReply] = useState('');
+  const [couponForm, setCouponForm] = useState({
+    discountType: 'flat',
+    discountValue: '',
+    expiryHours: '24',
+    message: '',
+  });
+  const [issuingCoupon, setIssuingCoupon] = useState(false);
 
   const isSellerOrAdmin = user && (user.role === 'seller' || user.role === 'admin');
 
@@ -112,15 +128,50 @@ export default function SellerDashboard() {
     }
   }, [isSellerOrAdmin]);
 
+  const fetchBargains = useCallback(async () => {
+    if (!isSellerOrAdmin) return;
+    try {
+      const res = await apiClient.get('/bargain/threads/seller');
+      if (res.data?.success) {
+        const list = res.data.threads || [];
+        setBargains(list);
+        if (!selectedBargainId && list.length > 0) {
+          setSelectedBargainId(list[0]._id);
+          setActiveBargain(list[0]);
+        }
+      }
+    } catch (err) {
+      console.error('Fetch bargains error:', err);
+    }
+  }, [isSellerOrAdmin, selectedBargainId]);
+
   useEffect(() => {
     if (!authLoading && isSellerOrAdmin) {
       fetchOverviewAndCategories();
       fetchProducts();
       fetchOrders();
+      fetchBargains();
     } else if (!authLoading) {
       setLoading(false);
     }
-  }, [authLoading, isSellerOrAdmin, fetchOverviewAndCategories, fetchProducts, fetchOrders]);
+  }, [authLoading, isSellerOrAdmin, fetchOverviewAndCategories, fetchProducts, fetchOrders, fetchBargains]);
+
+  // Poll selected bargain conversation when on bargains tab
+  useEffect(() => {
+    if (!isSellerOrAdmin || activeTab !== 'bargains') return;
+    const poll = async () => {
+      fetchBargains();
+      if (selectedBargainId) {
+        try {
+          const res = await apiClient.get(`/bargain/threads/${selectedBargainId}`);
+          if (res.data?.success) setActiveBargain(res.data.thread);
+        } catch {}
+      }
+    };
+    poll();
+    const timer = setInterval(poll, 4000);
+    return () => clearInterval(timer);
+  }, [isSellerOrAdmin, activeTab, selectedBargainId]);
 
   const setTab = (tab) => {
     setSearchParams({ tab });
@@ -224,6 +275,64 @@ export default function SellerDashboard() {
       }
     } catch (err) {
       console.error('Order update error:', err);
+    }
+  };
+
+  const handleSendBargainReply = async (e) => {
+    e.preventDefault();
+    if (!activeBargain?._id || !bargainReply.trim()) return;
+    try {
+      const res = await apiClient.post(`/bargain/threads/${activeBargain._id}/messages`, {
+        text: bargainReply.trim(),
+      });
+      if (res.data?.success) {
+        setActiveBargain(res.data.thread);
+        setBargainReply('');
+        fetchBargains();
+      }
+    } catch (err) {
+      setStatusMessage({ type: 'error', text: err.response?.data?.message || 'Reply failed.' });
+    }
+  };
+
+  const handleGeneratePrivateCoupon = async (e) => {
+    e.preventDefault();
+    if (!activeBargain?._id || !couponForm.discountValue) return;
+    setIssuingCoupon(true);
+    setStatusMessage({ type: '', text: '' });
+    try {
+      const res = await apiClient.post(`/bargain/threads/${activeBargain._id}/coupon`, {
+        discountType: couponForm.discountType,
+        discountValue: Number(couponForm.discountValue),
+        expiryHours: Number(couponForm.expiryHours) || 24,
+        message: couponForm.message.trim() || undefined,
+      });
+      if (res.data?.success) {
+        setActiveBargain(res.data.thread);
+        setCouponForm({ discountType: 'flat', discountValue: '', expiryHours: '24', message: '' });
+        setStatusMessage({ type: 'success', text: res.data.message });
+        fetchBargains();
+      }
+    } catch (err) {
+      setStatusMessage({
+        type: 'error',
+        text: err.response?.data?.message || 'Could not issue coupon.',
+      });
+    } finally {
+      setIssuingCoupon(false);
+    }
+  };
+
+  const handleRejectBargain = async () => {
+    if (!activeBargain?._id) return;
+    try {
+      const res = await apiClient.put(`/bargain/threads/${activeBargain._id}/reject`, {});
+      if (res.data?.success) {
+        setActiveBargain(res.data.thread);
+        fetchBargains();
+      }
+    } catch (err) {
+      setStatusMessage({ type: 'error', text: err.response?.data?.message || 'Action failed.' });
     }
   };
 
@@ -502,7 +611,7 @@ export default function SellerDashboard() {
           </div>
         </div>
 
-        {/* Next Feature Readiness Banner */}
+        {/* Live Bargain Chat Quick Bar */}
         <div
           style={{
             backgroundColor: '#EFF6FF',
@@ -520,9 +629,25 @@ export default function SellerDashboard() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.85rem', color: '#1E3A8A' }}>
             <MessageSquare size={18} color="#2563EB" />
             <span>
-              <b>Bargain Chat Ready:</b> Every product you add here automatically links to your store account so buyers can message you directly for custom coupon negotiations in the upcoming chat update.
+              <b>Live Buyer Bargains ({bargains.length}):</b> Buyers can chat directly on your product pages and request custom deals — generate single-use, buyer-locked coupons right here.
             </span>
           </div>
+          <button
+            type="button"
+            onClick={() => setTab('bargains')}
+            style={{
+              backgroundColor: '#2563EB',
+              color: '#FFFFFF',
+              border: 'none',
+              borderRadius: '8px',
+              padding: '7px 14px',
+              fontSize: '0.8rem',
+              fontWeight: '700',
+              cursor: 'pointer',
+            }}
+          >
+            Open Bargain Inbox
+          </button>
         </div>
 
         {/* Status Toast */}
@@ -598,6 +723,24 @@ export default function SellerDashboard() {
             }}
           >
             <ShoppingBag size={16} /> Incoming Orders ({orders.length})
+          </button>
+          <button
+            onClick={() => setTab('bargains')}
+            style={{
+              padding: '10px 18px',
+              borderRadius: '8px',
+              border: '1px solid #CBD5E1',
+              backgroundColor: activeTab === 'bargains' ? '#059669' : '#FFFFFF',
+              color: activeTab === 'bargains' ? '#FFFFFF' : '#065F46',
+              fontWeight: '700',
+              fontSize: '0.88rem',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+          >
+            <MessageSquare size={16} /> Buyer Bargains ({bargains.length})
           </button>
         </div>
 
@@ -1048,6 +1191,228 @@ export default function SellerDashboard() {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: BUYER BARGAINS & PRIVATE COUPON GENERATOR */}
+        {activeTab === 'bargains' && (
+          <div style={{ backgroundColor: '#FFF', borderRadius: '14px', border: '1px solid #E2E8F0', padding: '20px' }}>
+            <h2 style={{ fontSize: '1.2rem', fontWeight: '800', color: '#0F172A', marginBottom: '14px' }}>
+              Direct Buyer Bargain Chats &amp; Private Coupon Generator
+            </h2>
+
+            {bargains.length === 0 ? (
+              <div style={{ padding: '40px', textAlign: 'center', color: '#64748B' }}>
+                No buyer bargain requests yet. When a buyer clicks &ldquo;Bargain with Seller&rdquo; on any product, their negotiation appears here.
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 320px) 1fr', gap: '16px', alignItems: 'start' }}>
+                {/* Left: Thread List */}
+                <div style={{ border: '1px solid #E2E8F0', borderRadius: '10px', overflow: 'hidden' }}>
+                  {bargains.map((b) => (
+                    <div
+                      key={b._id}
+                      onClick={() => {
+                        setSelectedBargainId(b._id);
+                        setActiveBargain(b);
+                      }}
+                      style={{
+                        padding: '12px',
+                        borderBottom: '1px solid #F1F5F9',
+                        cursor: 'pointer',
+                        backgroundColor: activeBargain?._id === b._id ? '#EFF6FF' : '#FFF',
+                      }}
+                    >
+                      <div style={{ fontWeight: '800', fontSize: '0.86rem', color: '#0F172A' }}>
+                        {b.buyerName}
+                      </div>
+                      <div style={{ fontSize: '0.78rem', color: '#475569', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {b.productTitle}
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px', fontSize: '0.74rem' }}>
+                        <span style={{ fontWeight: '700', color: '#0F172A' }}>
+                          Price: ₹{Number(b.productPrice).toLocaleString('en-IN')}
+                          {b.requestedPrice ? ` · Offer: ₹${Number(b.requestedPrice).toLocaleString('en-IN')}` : ''}
+                        </span>
+                        <span
+                          style={{
+                            padding: '2px 6px',
+                            borderRadius: '999px',
+                            fontWeight: '800',
+                            backgroundColor: b.status === 'coupon_issued' ? '#DCFCE7' : b.status === 'converted' ? '#DBEAFE' : '#F1F5F9',
+                            color: b.status === 'coupon_issued' ? '#166534' : b.status === 'converted' ? '#1E40AF' : '#475569',
+                          }}
+                        >
+                          {b.status}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Right: Active Chat + Private Coupon Generator */}
+                {activeBargain && (
+                  <div style={{ border: '1px solid #E2E8F0', borderRadius: '10px', overflow: 'hidden' }}>
+                    <div style={{ padding: '12px 16px', backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                      <div>
+                        <div style={{ fontWeight: '800', color: '#0F172A' }}>
+                          Chat with {activeBargain.buyerName}
+                        </div>
+                        <div style={{ fontSize: '0.78rem', color: '#475569' }}>
+                          Product: {activeBargain.productTitle} (Listed: ₹{Number(activeBargain.productPrice).toLocaleString('en-IN')})
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRejectBargain}
+                        style={{
+                          padding: '6px 10px',
+                          borderRadius: '6px',
+                          border: '1px solid #FCA5A5',
+                          backgroundColor: '#FEF2F2',
+                          color: '#B91C1C',
+                          fontSize: '0.76rem',
+                          fontWeight: '700',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                        }}
+                      >
+                        <Ban size={13} /> Decline Offer
+                      </button>
+                    </div>
+
+                    {/* Messages */}
+                    <div style={{ padding: '14px', maxHeight: '260px', overflowY: 'auto', backgroundColor: '#F1F5F9', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      {(activeBargain.messages || []).map((m) => {
+                        const isSellerMsg = m.senderRole === 'seller';
+                        return (
+                          <div
+                            key={m._id}
+                            style={{
+                              alignSelf: isSellerMsg ? 'flex-end' : 'flex-start',
+                              maxWidth: '82%',
+                              backgroundColor: m.messageType === 'coupon' ? '#ECFDF5' : isSellerMsg ? '#0F172A' : '#FFFFFF',
+                              color: m.messageType === 'coupon' ? '#065F46' : isSellerMsg ? '#FFFFFF' : '#0F172A',
+                              border: m.messageType === 'coupon' ? '1px dashed #10B981' : '1px solid #E2E8F0',
+                              borderRadius: '10px',
+                              padding: '8px 12px',
+                              fontSize: '0.84rem',
+                            }}
+                          >
+                            <div style={{ fontSize: '0.7rem', opacity: 0.78, fontWeight: '700' }}>
+                              {isSellerMsg ? 'You (Seller)' : activeBargain.buyerName}
+                              {m.offerAmount ? ` · Offer ₹${Number(m.offerAmount).toLocaleString('en-IN')}` : ''}
+                              {m.couponCode ? ` · Coupon ${m.couponCode}` : ''}
+                            </div>
+                            <div>{m.text}</div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Text Reply Composer */}
+                    <form onSubmit={handleSendBargainReply} style={{ padding: '10px 14px', borderTop: '1px solid #E2E8F0', display: 'flex', gap: '8px' }}>
+                      <input
+                        type="text"
+                        placeholder="Reply to buyer..."
+                        value={bargainReply}
+                        onChange={(e) => setBargainReply(e.target.value)}
+                        style={{ flex: 1, padding: '8px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.85rem' }}
+                      />
+                      <button
+                        type="submit"
+                        style={{ padding: '8px 14px', borderRadius: '8px', border: 'none', backgroundColor: '#0F172A', color: '#FFF', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                      >
+                        <Send size={14} /> Send
+                      </button>
+                    </form>
+
+                    {/* Private Coupon Generator Card */}
+                    <form
+                      onSubmit={handleGeneratePrivateCoupon}
+                      style={{
+                        padding: '14px',
+                        backgroundColor: '#ECFDF5',
+                        borderTop: '1px solid #A7F3D0',
+                      }}
+                    >
+                      <div style={{ fontWeight: '800', fontSize: '0.88rem', color: '#065F46', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Tag size={15} /> Issue Private Buyer-Locked &amp; Single-Use Coupon
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px', marginBottom: '8px' }}>
+                        <select
+                          value={couponForm.discountType}
+                          onChange={(e) => setCouponForm({ ...couponForm, discountType: e.target.value })}
+                          style={{ padding: '8px', borderRadius: '6px', border: '1px solid #6EE7B7', fontSize: '0.82rem' }}
+                        >
+                          <option value="flat">Flat ₹ Discount</option>
+                          <option value="percentage">% Percentage Off</option>
+                        </select>
+                        <input
+                          type="number"
+                          min="1"
+                          required
+                          placeholder={couponForm.discountType === 'flat' ? 'Discount ₹ (e.g. 500)' : 'Discount % (max 70)'}
+                          value={couponForm.discountValue}
+                          onChange={(e) => setCouponForm({ ...couponForm, discountValue: e.target.value })}
+                          style={{ padding: '8px', borderRadius: '6px', border: '1px solid #6EE7B7', fontSize: '0.82rem' }}
+                        />
+                        <select
+                          value={couponForm.expiryHours}
+                          onChange={(e) => setCouponForm({ ...couponForm, expiryHours: e.target.value })}
+                          style={{ padding: '8px', borderRadius: '6px', border: '1px solid #6EE7B7', fontSize: '0.82rem' }}
+                        >
+                          <option value="12">Valid 12 Hours</option>
+                          <option value="24">Valid 24 Hours</option>
+                          <option value="48">Valid 48 Hours</option>
+                          <option value="72">Valid 72 Hours</option>
+                        </select>
+                      </div>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <input
+                          type="text"
+                          placeholder="Optional note (e.g. Final deal valid today)"
+                          value={couponForm.message}
+                          onChange={(e) => setCouponForm({ ...couponForm, message: e.target.value })}
+                          style={{ flex: 1, minWidth: '180px', padding: '8px 10px', borderRadius: '6px', border: '1px solid #6EE7B7', fontSize: '0.82rem' }}
+                        />
+                        <button
+                          type="submit"
+                          disabled={issuingCoupon}
+                          style={{
+                            backgroundColor: '#059669',
+                            color: '#FFF',
+                            border: 'none',
+                            borderRadius: '8px',
+                            padding: '9px 16px',
+                            fontWeight: '800',
+                            fontSize: '0.84rem',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {issuingCoupon ? 'Generating...' : 'Generate & Send Coupon'}
+                        </button>
+                      </div>
+                      {couponForm.discountValue > 0 && (
+                        <div style={{ fontSize: '0.76rem', color: '#047857', fontWeight: '700', marginTop: '6px' }}>
+                          Buyer Final Price Preview: ₹
+                          {Math.max(
+                            1,
+                            Number(activeBargain.productPrice) -
+                              (couponForm.discountType === 'percentage'
+                                ? Math.round((Number(activeBargain.productPrice) * Number(couponForm.discountValue)) / 100)
+                                : Number(couponForm.discountValue))
+                          ).toLocaleString('en-IN')}{' '}
+                          (Locked exclusively to {activeBargain.buyerName} &amp; this product · 1-time use)
+                        </div>
+                      )}
+                    </form>
+                  </div>
+                )}
               </div>
             )}
           </div>
