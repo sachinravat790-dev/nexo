@@ -14,10 +14,10 @@ const {
 router.post('/', protect, createOrder);
 router.get('/my-orders', protect, getMyOrders);
 
-// 2. Admin & Seller Order Controls (Inhe :id se upar rakhna zaroori hai)
+// 2. Admin & Delivery Logistics Controls (Seller cannot alter courier delivery status)
 router.get('/all', protect, authorizeRoles('admin'), getAllOrders);
 router.get('/admin/stats', protect, authorizeRoles('admin'), getAdminStats);
-router.put('/:id/status', protect, authorizeRoles('admin', 'seller'), updateOrderStatus);
+router.put('/:id/status', protect, authorizeRoles('admin', 'delivery'), updateOrderStatus);
 
 // 3. Single Order by ID
 router.get('/:id', protect, getOrderById);

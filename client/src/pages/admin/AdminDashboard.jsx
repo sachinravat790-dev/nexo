@@ -26,6 +26,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
   const [filterStatus, setFilterStatus] = useState('All');
+  const [locationDrafts, setLocationDrafts] = useState({});
 
   const fetchData = async () => {
     if (!isAdmin) return;
@@ -57,17 +58,30 @@ export default function AdminDashboard() {
     }
   }, [authLoading, isAdmin]);
 
-  const handleStatusChange = async (orderId, newStatus) => {
+  const handleStatusChange = async (orderId, newStatus, customLocation) => {
     setUpdatingId(orderId);
     try {
-      const res = await apiClient.put(`/orders/${orderId}/status`, { orderStatus: newStatus });
+      const deliveryLocation =
+        customLocation !== undefined ? customLocation : locationDrafts[orderId];
+      const res = await apiClient.put(`/orders/${orderId}/status`, {
+        orderStatus: newStatus,
+        ...(deliveryLocation ? { deliveryLocation } : {}),
+      });
       if (res.data.success) {
         setOrders((prev) =>
-          prev.map((o) => (o._id === orderId ? { ...o, orderStatus: newStatus } : o))
+          prev.map((o) =>
+            o._id === orderId
+              ? {
+                  ...o,
+                  orderStatus: res.data.order?.orderStatus || newStatus,
+                  deliveryLocation: res.data.order?.deliveryLocation || deliveryLocation || o.deliveryLocation,
+                }
+              : o
+          )
         );
       }
     } catch (err) {
-      alert('Failed to update status');
+      alert(err.response?.data?.message || 'Failed to update delivery status');
     } finally {
       setUpdatingId(null);
     }
@@ -281,7 +295,7 @@ export default function AdminDashboard() {
 
             {/* Filter Pills */}
             <div style={{ display: 'flex', gap: '6px', overflowX: 'auto' }}>
-              {['All', 'Processing', 'Packed', 'Dispatched', 'Delivered'].map((status) => (
+              {['All', 'Processing', 'Packed', 'Dispatched', 'Out for Delivery', 'Delivered'].map((status) => (
                 <button
                   key={status}
                   onClick={() => setFilterStatus(status)}
@@ -319,8 +333,8 @@ export default function AdminDashboard() {
                     <th style={{ padding: '12px 16px' }}>Student & Campus Address</th>
                     <th style={{ padding: '12px 16px' }}>Items</th>
                     <th style={{ padding: '12px 16px' }}>Amount Paid</th>
-                    <th style={{ padding: '12px 16px' }}>Delhivery AWB</th>
-                    <th style={{ padding: '12px 16px', textAlign: 'center' }}>Live Status Action</th>
+                    <th style={{ padding: '12px 16px' }}>Delhivery AWB & Checkpoint</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'center' }}>Live Delivery Control</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -374,48 +388,95 @@ export default function AdminDashboard() {
                         </span>
                       </td>
 
-                      {/* Delhivery AWB */}
-                      <td style={{ padding: '14px 16px', fontFamily: 'monospace', fontSize: '0.8rem', color: '#334155' }}>
-                        {order.trackingNumber}
+                      {/* Delhivery AWB & Checkpoint */}
+                      <td style={{ padding: '14px 16px', fontSize: '0.8rem', color: '#334155' }}>
+                        <div style={{ fontFamily: 'monospace', fontWeight: '700' }}>{order.trackingNumber}</div>
+                        <div style={{ fontSize: '0.73rem', color: '#475569', marginTop: '3px' }}>
+                          📍 {order.deliveryLocation || 'NEXO Fulfillment Center'}
+                        </div>
                       </td>
 
-                      {/* Live Status Action Selector */}
-                      <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                        <select
-                          value={order.orderStatus}
-                          disabled={updatingId === order._id}
-                          onChange={(e) => handleStatusChange(order._id, e.target.value)}
-                          style={{
-                            padding: '6px 10px',
-                            borderRadius: '6px',
-                            border: '1px solid #CBD5E1',
-                            fontWeight: '700',
-                            fontSize: '0.8rem',
-                            cursor: 'pointer',
-                            outline: 'none',
-                            backgroundColor:
-                              order.orderStatus === 'Delivered'
-                                ? '#DCFCE7'
-                                : order.orderStatus === 'Dispatched'
-                                ? '#DBEAFE'
-                                : order.orderStatus === 'Packed'
-                                ? '#FEF3C7'
-                                : '#F1F5F9',
-                            color:
-                              order.orderStatus === 'Delivered'
-                                ? '#166534'
-                                : order.orderStatus === 'Dispatched'
-                                ? '#1E40AF'
-                                : order.orderStatus === 'Packed'
-                                ? '#92400E'
-                                : '#334155'
-                          }}
-                        >
-                          <option value="Processing">🟡 Processing</option>
-                          <option value="Packed">📦 Packed</option>
-                          <option value="Dispatched">🚚 Dispatched (Delhivery)</option>
-                          <option value="Delivered">✅ Delivered to Campus</option>
-                        </select>
+                      {/* Live Status & Location Update Action */}
+                      <td style={{ padding: '14px 16px', textAlign: 'center', minWidth: '230px' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'center' }}>
+                          <select
+                            value={order.orderStatus}
+                            disabled={updatingId === order._id}
+                            onChange={(e) => handleStatusChange(order._id, e.target.value)}
+                            style={{
+                              width: '100%',
+                              padding: '6px 10px',
+                              borderRadius: '6px',
+                              border: '1px solid #CBD5E1',
+                              fontWeight: '700',
+                              fontSize: '0.8rem',
+                              cursor: 'pointer',
+                              outline: 'none',
+                              backgroundColor:
+                                order.orderStatus === 'Delivered'
+                                  ? '#DCFCE7'
+                                  : order.orderStatus === 'Out for Delivery' || order.orderStatus === 'Dispatched'
+                                  ? '#DBEAFE'
+                                  : order.orderStatus === 'Packed'
+                                  ? '#FEF3C7'
+                                  : '#F1F5F9',
+                              color:
+                                order.orderStatus === 'Delivered'
+                                  ? '#166534'
+                                  : order.orderStatus === 'Out for Delivery' || order.orderStatus === 'Dispatched'
+                                  ? '#1E40AF'
+                                  : order.orderStatus === 'Packed'
+                                  ? '#92400E'
+                                  : '#334155'
+                            }}
+                          >
+                            <option value="Processing">🟡 Processing</option>
+                            <option value="Packed">📦 Packed</option>
+                            <option value="Dispatched">🚚 Dispatched (Delhivery)</option>
+                            <option value="Out for Delivery">🛵 Out for Delivery</option>
+                            <option value="Delivered">✅ Delivered to Buyer</option>
+                          </select>
+                          <div style={{ display: 'flex', gap: '4px', width: '100%' }}>
+                            <input
+                              type="text"
+                              placeholder="Location (e.g. Indore Hub)"
+                              value={locationDrafts[order._id] ?? order.deliveryLocation ?? ''}
+                              onChange={(e) =>
+                                setLocationDrafts((prev) => ({ ...prev, [order._id]: e.target.value }))
+                              }
+                              style={{
+                                flex: 1,
+                                padding: '5px 8px',
+                                borderRadius: '6px',
+                                border: '1px solid #CBD5E1',
+                                fontSize: '0.74rem',
+                              }}
+                            />
+                            <button
+                              type="button"
+                              disabled={updatingId === order._id}
+                              onClick={() =>
+                                handleStatusChange(
+                                  order._id,
+                                  order.orderStatus,
+                                  locationDrafts[order._id] ?? order.deliveryLocation ?? ''
+                                )
+                              }
+                              style={{
+                                padding: '5px 8px',
+                                borderRadius: '6px',
+                                border: 'none',
+                                backgroundColor: '#0F172A',
+                                color: '#FFF',
+                                fontSize: '0.72rem',
+                                fontWeight: '700',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Save
+                            </button>
+                          </div>
+                        </div>
                       </td>
                     </tr>
                   ))}

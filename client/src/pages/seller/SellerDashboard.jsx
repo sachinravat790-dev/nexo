@@ -215,6 +215,8 @@ export default function SellerDashboard() {
   };
 
   const handleOrderStatusChange = async (orderId, newStatus) => {
+    // Only Admin manages delivery logistics from /admin/dashboard
+    if (user?.role !== 'admin') return;
     try {
       const res = await apiClient.put(`/orders/${orderId}/status`, { orderStatus: newStatus });
       if (res.data?.success) {
@@ -1001,24 +1003,48 @@ export default function SellerDashboard() {
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <select
-                        value={ord.orderStatus || 'Processing'}
-                        onChange={(e) => handleOrderStatusChange(ord._id, e.target.value)}
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' }}>
+                      <span
                         style={{
-                          padding: '8px 10px',
-                          borderRadius: '8px',
-                          border: '1px solid #CBD5E1',
-                          fontWeight: '700',
-                          fontSize: '0.84rem',
+                          padding: '6px 12px',
+                          borderRadius: '999px',
+                          fontWeight: '800',
+                          fontSize: '0.8rem',
+                          backgroundColor:
+                            ord.orderStatus === 'Delivered'
+                              ? '#DCFCE7'
+                              : ord.orderStatus === 'Out for Delivery' || ord.orderStatus === 'Dispatched'
+                              ? '#DBEAFE'
+                              : ord.orderStatus === 'Packed'
+                              ? '#FEF3C7'
+                              : '#F1F5F9',
+                          color:
+                            ord.orderStatus === 'Delivered'
+                              ? '#166534'
+                              : ord.orderStatus === 'Out for Delivery' || ord.orderStatus === 'Dispatched'
+                              ? '#1E40AF'
+                              : ord.orderStatus === 'Packed'
+                              ? '#92400E'
+                              : '#334155',
                         }}
                       >
-                        {['Processing', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'].map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </select>
+                        {ord.orderStatus || 'Processing'}
+                      </span>
+                      <div style={{ fontSize: '0.75rem', color: '#64748B' }}>
+                        {ord.deliveryLocation || 'NEXO Fulfillment Center'} · AWB: {ord.trackingNumber || 'Pending'}
+                      </div>
+                      {user?.role === 'admin' ? (
+                        <Link
+                          to="/admin/dashboard"
+                          style={{ fontSize: '0.75rem', color: '#2563EB', fontWeight: '700', textDecoration: 'none' }}
+                        >
+                          Update Delivery Status in Admin Hub →
+                        </Link>
+                      ) : (
+                        <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>
+                          Delivery tracking managed by NEXO Admin
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}

@@ -69,6 +69,19 @@ const orderSchema = new mongoose.Schema(
       enum: ['Processing', 'Packed', 'Dispatched', 'Out for Delivery', 'Delivered'],
       default: 'Processing',
     },
+    deliveryLocation: {
+      type: String,
+      trim: true,
+      default: 'NEXO Fulfillment Center',
+    },
+    trackingHistory: [
+      {
+        status: { type: String, required: true },
+        location: { type: String, default: '' },
+        note: { type: String, default: '' },
+        updatedAt: { type: Date, default: Date.now },
+      },
+    ],
     courierPartner: {
       type: String,
       default: 'Delhivery Express',

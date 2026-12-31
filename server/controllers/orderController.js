@@ -57,8 +57,7 @@ exports.createOrder = async (req, res) => {
     // 4. Create and Save Order
     const trackingNumber = `DLHVY-2026-${Math.floor(100000 + Math.random() * 900000)}`;
 
-    const orderData = {
-      _id: `ord_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    const orderPayload = {
       user: req.user._id,
       orderItems,
       shippingAddress,
@@ -71,15 +70,24 @@ exports.createOrder = async (req, res) => {
       shippingPrice: 0,
       totalPrice,
       orderStatus: 'Processing',
+      deliveryLocation: 'NEXO Fulfillment Center',
+      trackingHistory: [
+        {
+          status: 'Processing',
+          location: 'NEXO Fulfillment Center',
+          note: 'Order placed and confirmed',
+          updatedAt: new Date(),
+        },
+      ],
       courierPartner: 'Delhivery Surface Express',
       trackingNumber,
       estimatedDelivery: new Date(+new Date() + 3 * 24 * 60 * 60 * 1000),
       createdAt: new Date(),
     };
 
-    if (mongoose.connection.readyState === 1) {
+    if (mongoose.connection.readyState === 1 && mongoose.Types.ObjectId.isValid(String(req.user._id))) {
       try {
-        const order = await Order.create(orderData);
+        const order = await Order.create(orderPayload);
         memoryOrders.unshift(order);
         return res.status(201).json({
           success: true,
@@ -87,11 +95,15 @@ exports.createOrder = async (req, res) => {
           order,
         });
       } catch (dbErr) {
-        console.log('MongoDB order create failed, saving to local memoryOrders');
+        console.log('MongoDB order create failed, saving to local memoryOrders:', dbErr.message);
       }
     }
 
     // Fallback to memory
+    const orderData = {
+      _id: `ord_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      ...orderPayload,
+    };
     memoryOrders.unshift(orderData);
 
     res.status(201).json({
@@ -158,26 +170,71 @@ exports.getOrderById = async (req, res) => {
   }
 };
 
-// @desc    Update Order Status (Admin)
+// @desc    Update Order Delivery Status & Location Checkpoint (Admin / Delivery Only)
 // @route   PUT /api/orders/:id/status
 exports.updateOrderStatus = async (req, res) => {
   try {
-    const { orderStatus } = req.body;
-    if (mongoose.connection.readyState === 1) {
+    const { orderStatus, deliveryLocation, note } = req.body;
+    const allowedStatuses = ['Processing', 'Packed', 'Dispatched', 'Out for Delivery', 'Delivered'];
+    if (orderStatus && !allowedStatuses.includes(orderStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid delivery status. Allowed: ${allowedStatuses.join(', ')}`,
+      });
+    }
+
+    const defaultLocationByStatus = {
+      Processing: 'NEXO Fulfillment Center',
+      Packed: 'Seller / NEXO Dispatch Bay',
+      Dispatched: 'In Transit via Delhivery Express',
+      'Out for Delivery': 'Local Campus Delivery Hub',
+      Delivered: 'Delivered to Buyer Address',
+    };
+
+    const resolvedLocation =
+      deliveryLocation !== undefined && String(deliveryLocation).trim() !== ''
+        ? String(deliveryLocation).trim()
+        : orderStatus
+        ? defaultLocationByStatus[orderStatus]
+        : undefined;
+
+    if (mongoose.connection.readyState === 1 && mongoose.Types.ObjectId.isValid(req.params.id)) {
       try {
-        const order = await Order.findByIdAndUpdate(
-          req.params.id,
-          { orderStatus },
-          { new: true }
-        );
-        if (order) return res.status(200).json({ success: true, message: 'Order status updated', order });
-      } catch (dbErr) {}
+        const orderDoc = await Order.findById(req.params.id);
+        if (orderDoc) {
+          if (orderStatus) orderDoc.orderStatus = orderStatus;
+          if (resolvedLocation) orderDoc.deliveryLocation = resolvedLocation;
+          orderDoc.trackingHistory = orderDoc.trackingHistory || [];
+          orderDoc.trackingHistory.push({
+            status: orderStatus || orderDoc.orderStatus,
+            location: resolvedLocation || orderDoc.deliveryLocation || '',
+            note: note ? String(note).trim() : '',
+            updatedAt: new Date(),
+          });
+          await orderDoc.save();
+          return res.status(200).json({
+            success: true,
+            message: 'Delivery tracking updated',
+            order: orderDoc,
+          });
+        }
+      } catch (dbErr) {
+        return res.status(400).json({ success: false, message: dbErr.message });
+      }
     }
 
     const memOrder = memoryOrders.find((o) => o._id.toString() === req.params.id.toString());
     if (memOrder) {
-      memOrder.orderStatus = orderStatus;
-      return res.status(200).json({ success: true, message: 'Order status updated', order: memOrder });
+      if (orderStatus) memOrder.orderStatus = orderStatus;
+      if (resolvedLocation) memOrder.deliveryLocation = resolvedLocation;
+      memOrder.trackingHistory = memOrder.trackingHistory || [];
+      memOrder.trackingHistory.push({
+        status: orderStatus || memOrder.orderStatus,
+        location: resolvedLocation || memOrder.deliveryLocation || '',
+        note: note ? String(note).trim() : '',
+        updatedAt: new Date(),
+      });
+      return res.status(200).json({ success: true, message: 'Delivery tracking updated', order: memOrder });
     }
 
     res.status(404).json({ success: false, message: 'Order not found' });

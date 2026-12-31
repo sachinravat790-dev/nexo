@@ -230,16 +230,20 @@ export default function MyOrders() {
                         <div style={{ fontSize: '0.8rem', color: '#4338CA', fontWeight: '600' }}>
                           Courier: <strong>{order.courierPartner}</strong> | AWB Tracking:{' '}
                           <span style={{ fontFamily: 'monospace' }}>{order.trackingNumber}</span>
+                          {order.deliveryLocation && (
+                            <> | Current Location: <strong>{order.deliveryLocation}</strong></>
+                          )}
                         </div>
                       </div>
 
-                      {/* 4-Step Visual Progress Bar */}
+                      {/* 5-Step Visual Progress Bar */}
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'relative' }}>
                         {[
                           { title: 'Order Placed', step: 1 },
                           { title: 'Packed', step: 2 },
                           { title: 'Dispatched', step: 3 },
-                          { title: 'Campus Gate Delivery', step: 4 },
+                          { title: 'Out for Delivery', step: 4 },
+                          { title: 'Delivered', step: 5 },
                         ].map((item, idx) => {
                           const isComplete = currentStep >= item.step;
                           return (
