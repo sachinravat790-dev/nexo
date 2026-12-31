@@ -21,8 +21,18 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['customer', 'student', 'admin', 'delivery'],
+      enum: ['customer', 'student', 'seller', 'admin', 'delivery'],
       default: 'customer',
+    },
+    sellerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Seller',
+      default: null,
+    },
+    sellerBusinessName: {
+      type: String,
+      trim: true,
+      default: '',
     },
     // Student Verification Specific Fields
     studentDetails: {

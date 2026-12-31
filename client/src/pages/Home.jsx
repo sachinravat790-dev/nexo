@@ -4,6 +4,8 @@ import Navbar from '../components/common/Navbar';
 import ProductCard from '../components/product/ProductCard';
 import Footer from '../components/common/Footer';
 import apiClient from '../api/apiClient';
+import { useAuth } from '../context/AuthContext';
+import { Store, PlusCircle } from 'lucide-react';
 import {
   ArrowRight,
   Sparkles,
@@ -23,6 +25,8 @@ import {
 } from 'lucide-react';
 
 export default function Home() {
+  const { user } = useAuth();
+  const isMerchant = user && (user.role === 'seller' || user.role === 'admin');
   const location = useLocation();
   const [products, setProducts] = useState([]);
   const [categoriesList, setCategoriesList] = useState([{ name: 'All' }]);
@@ -133,6 +137,41 @@ export default function Home() {
       <Navbar onSearch={handleSearch} />
 
       <main style={{ maxWidth: '1360px', margin: '0 auto', width: '100%', padding: '24px 20px', flex: 1 }}>
+
+        {/* ROLE-AWARE MERCHANT BANNER WHEN SELLER / ADMIN PREVIEWS STOREFRONT */}
+        {isMerchant && (
+          <div style={{
+            backgroundColor: '#0F172A',
+            color: '#FFFFFF',
+            borderRadius: '12px',
+            padding: '14px 20px',
+            marginBottom: '18px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            border: '1px solid #334155'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.88rem' }}>
+              <Store size={18} color="#60A5FA" />
+              <span>
+                Signed in as <b>{user.role === 'admin' ? 'Official Admin Seller' : 'Verified Seller'}</b> ({user.sellerBusinessName || user.name}) — You are viewing the live Buyer Storefront.
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <Link to="/seller/dashboard" style={{ backgroundColor: '#2563EB', color: '#FFF', padding: '7px 12px', borderRadius: '6px', textDecoration: 'none', fontWeight: '700', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                <Store size={14} /> Open Seller Hub
+              </Link>
+              <Link to="/seller/dashboard?tab=add" style={{ backgroundColor: '#1E293B', border: '1px solid #475569', color: '#FFF', padding: '7px 12px', borderRadius: '6px', textDecoration: 'none', fontWeight: '700', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                <PlusCircle size={14} /> Add Product
+              </Link>
+              <Link to="/seller/dashboard?tab=orders" style={{ backgroundColor: '#1E293B', border: '1px solid #475569', color: '#FFF', padding: '7px 12px', borderRadius: '6px', textDecoration: 'none', fontWeight: '700', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                <ShoppingBag size={14} /> Orders
+              </Link>
+            </div>
+          </div>
+        )}
 
         {/* 1. CLEAN ELEGANT HERO BANNER */}
         <div style={{

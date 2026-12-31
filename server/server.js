@@ -60,6 +60,10 @@ const catalogAdminRoutes = require('./routes/catalogAdminRoutes');
 app.use('/api/catalog', catalogAdminRoutes);
 app.use('/api/admin/catalog', catalogAdminRoutes);
 
+// Seller Portal Routes (Storefront Owner / Admin Product & Order Management)
+const sellerRoutes = require('./routes/sellerRoutes');
+app.use('/api/seller', sellerRoutes);
+
 // Database Connection (Async - Will not crash server if disconnected)
 const { initMeilisearchIndex } = require('./config/meilisearch');
 const connectDB = async () => {

@@ -14,7 +14,12 @@ import {
   Trash2,
   Star,
   TrendingUp,
-  Tag
+  Tag,
+  Store,
+  ShieldCheck,
+  PackagePlus,
+  Database,
+  BarChart3
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
@@ -37,6 +42,9 @@ export default function Navbar({ onSearch }) {
   const location = useLocation();
   const { user, logout } = useAuth();
   const { totalItems, setIsCartOpen } = useCart();
+  const isSellerRole = user?.role === 'seller';
+  const isAdminRole = user?.role === 'admin';
+  const isMerchant = isSellerRole || isAdminRole;
 
   const [searchInput, setSearchInput] = useState('');
   const [isFocused, setIsFocused] = useState(false);
@@ -680,30 +688,52 @@ export default function Navbar({ onSearch }) {
           )}
         </div>
 
-        {/* Student Club Action Button */}
-        <Link
-          to="/student-verify"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '6px 12px',
-            borderRadius: '6px',
-            border: '1px solid #FF9900',
-            textDecoration: 'none',
-            background: 'rgba(255, 153, 0, 0.1)',
-            cursor: 'pointer',
-          }}
-        >
-          <GraduationCap size={18} color="#FF9900" />
-          <span style={{ fontSize: '0.8rem', fontWeight: '700', color: '#FF9900' }}>Student Club</span>
-        </Link>
+        {/* Role-Specific Right Action Pills */}
+        {isMerchant ? (
+          <Link
+            to="/seller/dashboard"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 12px',
+              borderRadius: '6px',
+              border: `1px solid ${isAdminRole ? '#818CF8' : '#34D399'}`,
+              textDecoration: 'none',
+              background: isAdminRole ? 'rgba(99, 102, 241, 0.16)' : 'rgba(16, 185, 129, 0.16)',
+              cursor: 'pointer',
+            }}
+          >
+            {isAdminRole ? <ShieldCheck size={17} color="#A5B4FC" /> : <Store size={17} color="#6EE7B7" />}
+            <span style={{ fontSize: '0.8rem', fontWeight: '800', color: isAdminRole ? '#E0E7FF' : '#D1FAE5' }}>
+              {isAdminRole ? 'Admin Seller Hub' : 'Seller Portal'}
+            </span>
+          </Link>
+        ) : (
+          <Link
+            to="/student-verify"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 12px',
+              borderRadius: '6px',
+              border: '1px solid #FF9900',
+              textDecoration: 'none',
+              background: 'rgba(255, 153, 0, 0.1)',
+              cursor: 'pointer',
+            }}
+          >
+            <GraduationCap size={18} color="#FF9900" />
+            <span style={{ fontSize: '0.8rem', fontWeight: '700', color: '#FF9900' }}>Student Club</span>
+          </Link>
+        )}
 
         {/* Sign In & Account */}
         {user ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Link
-              to="/student-verify"
+              to={isMerchant ? '/seller/dashboard' : '/student-verify'}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -714,8 +744,12 @@ export default function Navbar({ onSearch }) {
                 textDecoration: 'none',
               }}
             >
-              <span style={{ fontSize: '0.72rem', color: '#CCCCCC' }}>Hello, {user.name.split(' ')[0]}</span>
-              <span style={{ fontSize: '0.85rem', fontWeight: '700' }}>Account ▾</span>
+              <span style={{ fontSize: '0.72rem', color: '#CCCCCC' }}>
+                Hello, {user.name.split(' ')[0]} ({isAdminRole ? 'Admin' : isSellerRole ? 'Seller' : 'Buyer'})
+              </span>
+              <span style={{ fontSize: '0.85rem', fontWeight: '700' }}>
+                {isMerchant ? 'Store Hub ▾' : 'Account ▾'}
+              </span>
             </Link>
             <button
               onClick={logout}
@@ -750,53 +784,77 @@ export default function Navbar({ onSearch }) {
               textDecoration: 'none',
             }}
           >
-            <span style={{ fontSize: '0.72rem', color: '#CCCCCC' }}>Hello, Sign in</span>
-            <span style={{ fontSize: '0.85rem', fontWeight: '700' }}>Account & Lists ▾</span>
+            <span style={{ fontSize: '0.72rem', color: '#CCCCCC' }}>Buyer / Seller</span>
+            <span style={{ fontSize: '0.85rem', fontWeight: '700' }}>Sign In & Accounts ▾</span>
           </Link>
         )}
 
-        {/* Returns & Orders */}
-        <Link
-          to="/orders"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            cursor: 'pointer',
-            padding: '4px 8px',
-            lineHeight: '1.2',
-            color: '#FFF',
-            textDecoration: 'none',
-          }}
-        >
-          <span style={{ fontSize: '0.72rem', color: '#CCCCCC' }}>Returns</span>
-          <span style={{ fontSize: '0.85rem', fontWeight: '700' }}>& Orders</span>
-        </Link>
-
-        {/* Live Cart Icon */}
-        <div
-          onClick={() => setIsCartOpen(true)}
-          style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', padding: '4px 8px' }}
-        >
-          <div style={{ position: 'relative' }}>
-            <ShoppingCart size={32} color="#FFF" />
-            <span
+        {/* Role-Based Action: Merchant Catalog vs Buyer Orders + Cart */}
+        {isMerchant ? (
+          <Link
+            to="/seller/dashboard?tab=add"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '7px 12px',
+              borderRadius: '6px',
+              backgroundColor: '#2563EB',
+              color: '#FFF',
+              textDecoration: 'none',
+              fontWeight: '700',
+              fontSize: '0.82rem',
+            }}
+          >
+            <PackagePlus size={16} />
+            <span>Add Product</span>
+          </Link>
+        ) : (
+          <>
+            {/* Returns & Orders */}
+            <Link
+              to="/orders"
               style={{
-                position: 'absolute',
-                top: '-2px',
-                left: '12px',
-                color: '#FF9900',
-                fontWeight: '900',
-                fontSize: '0.95rem',
+                display: 'flex',
+                flexDirection: 'column',
+                cursor: 'pointer',
+                padding: '4px 8px',
+                lineHeight: '1.2',
+                color: '#FFF',
+                textDecoration: 'none',
               }}
             >
-              {totalItems}
-            </span>
-          </div>
-          <span style={{ fontSize: '0.85rem', fontWeight: '700', marginTop: '10px' }}>Cart</span>
-        </div>
+              <span style={{ fontSize: '0.72rem', color: '#CCCCCC' }}>Returns</span>
+              <span style={{ fontSize: '0.85rem', fontWeight: '700' }}>& Orders</span>
+            </Link>
+
+            {/* Live Cart Icon */}
+            <div
+              onClick={() => setIsCartOpen(true)}
+              style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', padding: '4px 8px' }}
+            >
+              <div style={{ position: 'relative' }}>
+                <ShoppingCart size={32} color="#FFF" />
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: '-2px',
+                    left: '12px',
+                    color: '#FF9900',
+                    fontWeight: '900',
+                    fontSize: '0.95rem',
+                  }}
+                >
+                  {totalItems}
+                </span>
+              </div>
+              <span style={{ fontSize: '0.85rem', fontWeight: '700', marginTop: '10px' }}>Cart</span>
+            </div>
+          </>
+        )}
       </div>
 
-      {/* 2. Sub-Navigation Strip */}
+      {/* 2. Role-Aware Sub-Navigation Strip */}
       <div
         style={{
           backgroundColor: '#232F3E',
@@ -810,45 +868,88 @@ export default function Navbar({ onSearch }) {
           whiteSpace: 'nowrap',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontWeight: '700', cursor: 'pointer' }}>
-            <Menu size={18} />
-            <span>All</span>
-          </div>
-          <span
-            onClick={() => handleSelectQuery('student')}
-            style={{ color: '#FF9900', fontWeight: '700', cursor: 'pointer' }}
-          >
-            ⚡ Student Deals
-          </span>
-          <span onClick={() => handleSelectQuery('laptop')} style={{ cursor: 'pointer' }}>
-            College Laptops
-          </span>
-          <span onClick={() => handleSelectQuery('headphone')} style={{ cursor: 'pointer' }}>
-            Audio & Headphones
-          </span>
-          <span onClick={() => handleSelectQuery('bag')} style={{ cursor: 'pointer' }}>
-            Backpacks & Bags
-          </span>
-          <span onClick={() => handleSelectQuery('notes')} style={{ cursor: 'pointer' }}>
-            Books & Notes
-          </span>
-        </div>
+        {isMerchant ? (
+          <>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+              <Link to="/seller/dashboard?tab=products" style={{ color: '#60A5FA', fontWeight: '700', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                <Store size={15} /> My Listed Products
+              </Link>
+              <Link to="/seller/dashboard?tab=add" style={{ color: '#FFF', textDecoration: 'none' }}>
+                + List Product
+              </Link>
+              <Link to="/seller/dashboard?tab=orders" style={{ color: '#FFF', textDecoration: 'none' }}>
+                Incoming Orders
+              </Link>
+              <Link to="/admin/catalog" style={{ color: '#FFF', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                <Database size={14} /> Bulk CSV & 48 Categories
+              </Link>
+              {isAdminRole && (
+                <>
+                  <Link to="/admin" style={{ color: '#A5B4FC', fontWeight: '700', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <BarChart3 size={14} /> Revenue Hub
+                  </Link>
+                  <Link to="/admin/verify-students" style={{ color: '#FFF', textDecoration: 'none' }}>
+                    Verify Student IDs
+                  </Link>
+                </>
+              )}
+            </div>
+            <Link
+              to="/"
+              style={{
+                fontSize: '0.8rem',
+                color: '#FFD814',
+                fontWeight: '700',
+                textDecoration: 'none',
+                marginLeft: '12px',
+              }}
+            >
+              Preview Buyer Storefront &gt;
+            </Link>
+          </>
+        ) : (
+          <>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontWeight: '700', cursor: 'pointer' }}>
+                <Menu size={18} />
+                <span>All</span>
+              </div>
+              <span
+                onClick={() => handleSelectQuery('student')}
+                style={{ color: '#FF9900', fontWeight: '700', cursor: 'pointer' }}
+              >
+                ⚡ Student Deals
+              </span>
+              <span onClick={() => handleSelectQuery('laptop')} style={{ cursor: 'pointer' }}>
+                College Laptops
+              </span>
+              <span onClick={() => handleSelectQuery('headphone')} style={{ cursor: 'pointer' }}>
+                Audio & Headphones
+              </span>
+              <span onClick={() => handleSelectQuery('bag')} style={{ cursor: 'pointer' }}>
+                Backpacks & Bags
+              </span>
+              <span onClick={() => handleSelectQuery('notes')} style={{ cursor: 'pointer' }}>
+                Books & Notes
+              </span>
+            </div>
 
-        {/* Student Banner Link */}
-        <Link
-          to="/student-verify"
-          style={{
-            fontSize: '0.8rem',
-            color: '#FFD814',
-            fontWeight: '700',
-            cursor: 'pointer',
-            textDecoration: 'none',
-            marginLeft: '12px',
-          }}
-        >
-          🎉 NEXO Student Festival | Verify College ID &gt;
-        </Link>
+            {/* Student Banner Link */}
+            <Link
+              to="/student-verify"
+              style={{
+                fontSize: '0.8rem',
+                color: '#FFD814',
+                fontWeight: '700',
+                cursor: 'pointer',
+                textDecoration: 'none',
+                marginLeft: '12px',
+              }}
+            >
+              🎉 NEXO Student Festival | Verify College ID &gt;
+            </Link>
+          </>
+        )}
       </div>
     </header>
   );

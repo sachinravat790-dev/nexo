@@ -26,13 +26,28 @@ const initDefaultUsers = async () => {
     createdAt: new Date(),
   });
 
-  // 2. Admin Account
+  // 2. Admin & Seller Accounts
   memoryUsers.set('admin@nexo.in', {
     _id: 'usr_nexo_admin',
     name: 'NEXO Super Admin',
     email: 'admin@nexo.in',
     password: adminHashed,
     role: 'admin',
+    sellerBusinessName: 'NEXO Verified Retail',
+    studentDetails: {
+      verificationStatus: 'none',
+    },
+    createdAt: new Date(),
+  });
+
+  const officialAdminHashed = await bcrypt.hash('Admin@123', salt);
+  memoryUsers.set('admin@nexo.com', {
+    _id: 'usr_nexo_official_admin',
+    name: 'NEXO Official Admin',
+    email: 'admin@nexo.com',
+    password: officialAdminHashed,
+    role: 'admin',
+    sellerBusinessName: 'NEXO Verified Retail',
     studentDetails: {
       verificationStatus: 'none',
     },

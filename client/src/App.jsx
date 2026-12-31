@@ -8,6 +8,7 @@ import StudentVerification from './pages/StudentVerification';
 import VerifyStudents from './pages/admin/VerifyStudents';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import CatalogAdmin from './pages/admin/CatalogAdmin';
+import SellerDashboard from './pages/seller/SellerDashboard';
 import Checkout from './pages/Checkout';
 import MyOrders from './pages/MyOrders';
 import ProductDetails from './pages/ProductDetails';
@@ -41,7 +42,8 @@ function App() {
             {/* 5. Order Tracking & History (Day 7) */}
             <Route path="/orders" element={<MyOrders />} />
 
-            {/* 6. Admin Portals (Day 6 & Day 8) */}
+            {/* 6. Seller & Admin Portals */}
+            <Route path="/seller/dashboard" element={<SellerDashboard />} />
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
             <Route path="/admin/catalog" element={<CatalogAdmin />} />
