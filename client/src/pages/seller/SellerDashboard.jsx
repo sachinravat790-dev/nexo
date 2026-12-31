@@ -363,25 +363,25 @@ export default function SellerDashboard() {
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-            <Link
-              to="/admin/catalog"
-              style={{
-                backgroundColor: '#2563EB',
-                color: '#FFFFFF',
-                padding: '10px 16px',
-                borderRadius: '8px',
-                textDecoration: 'none',
-                fontWeight: '700',
-                fontSize: '0.85rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-              }}
-            >
-              <Database size={16} /> Bulk CSV & 48 Categories
-            </Link>
             {user.role === 'admin' && (
               <>
+                <Link
+                  to="/admin/catalog"
+                  style={{
+                    backgroundColor: '#2563EB',
+                    color: '#FFFFFF',
+                    padding: '10px 16px',
+                    borderRadius: '8px',
+                    textDecoration: 'none',
+                    fontWeight: '700',
+                    fontSize: '0.85rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                >
+                  <Database size={16} /> Bulk CSV & 48 Categories
+                </Link>
                 <Link
                   to="/admin"
                   style={{

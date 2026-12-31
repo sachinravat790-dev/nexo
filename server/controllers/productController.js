@@ -2156,13 +2156,14 @@ exports.getProductById = async (req, res) => {
     let product = null;
 
     if (mongoose.Types.ObjectId.isValid(id)) {
-      product = await Product.findById(id).populate('sellerId').populate('supplierId').lean();
+      product = await Product.findById(id)
+        .populate('sellerId', 'name isVerified rating totalRatings returnPolicyDays warrantySupport')
+        .lean();
     }
 
     if (!product) {
       product = await Product.findOne({ sku: String(id).trim().toUpperCase() })
-        .populate('sellerId')
-        .populate('supplierId')
+        .populate('sellerId', 'name isVerified rating totalRatings returnPolicyDays warrantySupport')
         .lean();
     }
 
@@ -2170,20 +2171,35 @@ exports.getProductById = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Product not found' });
     }
 
-    const [variants, priceHistory, inventory] = await Promise.all([
+    const [variants, rawPriceHistory, inventory] = await Promise.all([
       ProductVariant.find({ productId: product._id, isActive: true }).sort({ isDefault: -1, createdAt: 1 }).lean(),
-      PriceHistory.find({ productId: product._id }).sort({ recordedAt: -1 }).limit(12).lean(),
-      Inventory.findOne({ productId: product._id }).lean(),
+      PriceHistory.find({ productId: product._id })
+        .select('mrp sellingPrice discountPercent recordedAt')
+        .sort({ recordedAt: -1 })
+        .limit(12)
+        .lean(),
+      Inventory.findOne({ productId: product._id }).select('quantityAvailable verifiedStock lastVerifiedAt').lean(),
     ]);
+
+    const sellerDoc = product.sellerId && typeof product.sellerId === 'object' ? product.sellerId : null;
+    const publicSeller = {
+      name: sellerDoc?.name || product.sellerName || 'NEXO Verified Retail',
+      isVerified: Boolean(sellerDoc?.isVerified ?? true),
+      rating: sellerDoc?.rating ?? 4.8,
+      totalRatings: sellerDoc?.totalRatings ?? 0,
+      returnPolicyDays: sellerDoc?.returnPolicyDays ?? 7,
+      warrantySupport: sellerDoc?.warrantySupport || '',
+    };
+
+    const { sellerId, supplierId, sourceProvider, sourceExternalId, ...safeProduct } = product;
 
     return res.status(200).json({
       success: true,
       product: {
-        ...product,
-        seller: product.sellerId || { name: product.sellerName || 'NEXO Verified Retail', isVerified: true },
-        supplier: product.supplierId || null,
+        ...safeProduct,
+        seller: publicSeller,
         variants,
-        priceHistory,
+        priceHistory: rawPriceHistory,
         inventory,
       },
     });

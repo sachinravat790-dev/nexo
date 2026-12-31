@@ -691,7 +691,6 @@ export default function ProductDetails() {
                         <th style={{ padding: '8px 12px', textAlign: 'left' }}>Date</th>
                         <th style={{ padding: '8px 12px', textAlign: 'left' }}>MRP</th>
                         <th style={{ padding: '8px 12px', textAlign: 'left' }}>Selling Price</th>
-                        <th style={{ padding: '8px 12px', textAlign: 'left' }}>Reason</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -704,7 +703,6 @@ export default function ProductDetails() {
                           <td style={{ padding: '7px 12px', fontWeight: '700', color: '#0F172A' }}>
                             ₹{Number(ph.sellingPrice).toLocaleString('en-IN')}
                           </td>
-                          <td style={{ padding: '7px 12px', color: '#64748B' }}>{ph.reason}</td>
                         </tr>
                       ))}
                     </tbody>

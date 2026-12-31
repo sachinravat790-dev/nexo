@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Navbar from '../../components/common/Navbar';
 import Footer from '../../components/common/Footer';
 import apiClient from '../../api/apiClient';
+import { useAuth } from '../../context/AuthContext';
 import { Link } from 'react-router-dom';
 import {
   Package,
@@ -18,6 +19,8 @@ import {
 } from 'lucide-react';
 
 export default function AdminDashboard() {
+  const { user, loading: authLoading } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [orders, setOrders] = useState([]);
   const [stats, setStats] = useState({ totalOrders: 0, totalRevenue: 0, totalStudentSavings: 0 });
   const [loading, setLoading] = useState(true);
@@ -25,6 +28,7 @@ export default function AdminDashboard() {
   const [filterStatus, setFilterStatus] = useState('All');
 
   const fetchData = async () => {
+    if (!isAdmin) return;
     setLoading(true);
     try {
       const [ordersRes, statsRes] = await Promise.all([
@@ -46,8 +50,12 @@ export default function AdminDashboard() {
   };
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    if (!authLoading && isAdmin) {
+      fetchData();
+    } else if (!authLoading) {
+      setLoading(false);
+    }
+  }, [authLoading, isAdmin]);
 
   const handleStatusChange = async (orderId, newStatus) => {
     setUpdatingId(orderId);
@@ -68,6 +76,38 @@ export default function AdminDashboard() {
   const filteredOrders = filterStatus === 'All'
     ? orders
     : orders.filter((o) => o.orderStatus === filterStatus);
+
+  if (authLoading || !isAdmin) {
+    return (
+      <div style={{ minHeight: '100vh', backgroundColor: '#F8FAFC', display: 'flex', flexDirection: 'column' }}>
+        <Navbar />
+        <main style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '32px' }}>
+          <div style={{ backgroundColor: '#FFF', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '32px', maxWidth: '440px', textAlign: 'center' }}>
+            <ShieldCheck size={40} color="#4F46E5" style={{ margin: '0 auto 12px' }} />
+            <h2 style={{ margin: '0 0 8px 0', color: '#0F172A', fontWeight: '800' }}>
+              {authLoading ? 'Checking access...' : 'Admin Access Only'}
+            </h2>
+            {!authLoading && (
+              <>
+                <p style={{ color: '#64748B', fontSize: '0.9rem', marginBottom: '18px' }}>
+                  Platform Operations & Revenue Analytics are restricted to NEXO Admin accounts.
+                </p>
+                <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
+                  <Link
+                    to={user?.role === 'seller' ? '/seller/dashboard' : '/'}
+                    style={{ backgroundColor: '#0F172A', color: '#FFF', padding: '9px 16px', borderRadius: '8px', textDecoration: 'none', fontWeight: '700', fontSize: '0.86rem' }}
+                  >
+                    {user?.role === 'seller' ? 'Go to Seller Portal' : 'Back to Home'}
+                  </Link>
+                </div>
+              </>
+            )}
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#F8FAFC', display: 'flex', flexDirection: 'column' }}>

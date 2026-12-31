@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Navbar from '../../components/common/Navbar';
 import apiClient from '../../api/apiClient';
+import { useAuth } from '../../context/AuthContext';
 import { Check, X, ExternalLink, ShieldCheck, RefreshCw, AlertCircle } from 'lucide-react';
 
 export default function VerifyStudents() {
+  const { user, loading: authLoading } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [actionMessage, setActionMessage] = useState('');
 
   const fetchPending = async () => {
+    if (!isAdmin) return;
     setLoading(true);
     setActionMessage('');
     try {
@@ -24,8 +29,12 @@ export default function VerifyStudents() {
   };
 
   useEffect(() => {
-    fetchPending();
-  }, []);
+    if (!authLoading && isAdmin) {
+      fetchPending();
+    } else if (!authLoading) {
+      setLoading(false);
+    }
+  }, [authLoading, isAdmin]);
 
   const handleReview = async (userId, status) => {
     try {
@@ -38,6 +47,30 @@ export default function VerifyStudents() {
       alert(err.response?.data?.message || 'Action failed');
     }
   };
+
+  if (authLoading || !isAdmin) {
+    return (
+      <div style={{ minHeight: '100vh', backgroundColor: '#F8FAFC', display: 'flex', flexDirection: 'column' }}>
+        <Navbar />
+        <main style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '32px' }}>
+          <div style={{ backgroundColor: '#FFF', border: '1px solid #E2E8F0', borderRadius: '14px', padding: '32px', maxWidth: '440px', textAlign: 'center' }}>
+            <ShieldCheck size={40} color="#4F46E5" style={{ margin: '0 auto 12px' }} />
+            <h2 style={{ margin: '0 0 8px 0', color: '#0F172A', fontWeight: '800' }}>
+              {authLoading ? 'Checking access...' : 'Admin Access Only'}
+            </h2>
+            {!authLoading && (
+              <Link
+                to={user?.role === 'seller' ? '/seller/dashboard' : '/'}
+                style={{ display: 'inline-block', marginTop: '10px', backgroundColor: '#0F172A', color: '#FFF', padding: '9px 16px', borderRadius: '8px', textDecoration: 'none', fontWeight: '700', fontSize: '0.86rem' }}
+              >
+                {user?.role === 'seller' ? 'Go to Seller Portal' : 'Back to Home'}
+              </Link>
+            )}
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#F8FAFC', display: 'flex', flexDirection: 'column' }}>

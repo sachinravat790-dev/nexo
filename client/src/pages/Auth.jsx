@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import apiClient from '../api/apiClient';
-import { LogIn, UserPlus, ShieldCheck, ShoppingBag, Store, Sparkles } from 'lucide-react';
+import { LogIn, UserPlus, ShieldCheck, ShoppingBag, Store } from 'lucide-react';
 
 export default function Auth() {
   const navigate = useNavigate();
@@ -20,14 +20,6 @@ export default function Auth() {
 
   const handleRoleSwitch = (nextRole) => {
     setAccountType(nextRole);
-    setErrorMessage('');
-  };
-
-  const handleFillAdminDemo = () => {
-    setIsRegister(false);
-    setAccountType('seller');
-    setEmail('admin@nexo.com');
-    setPassword('Admin@123');
     setErrorMessage('');
   };
 
@@ -256,49 +248,6 @@ export default function Auth() {
             ? 'Sign up to shop 48+ categories, track orders & unlock student deals.'
             : 'Sign in to view your cart, orders, wishlist & student discounts.'}
         </p>
-
-        {/* Official Admin/Seller Quick Login Banner */}
-        {isSellerMode && !isRegister && (
-          <div
-            style={{
-              backgroundColor: '#EEF2FF',
-              border: '1px solid #C7D2FE',
-              borderRadius: '10px',
-              padding: '10px 12px',
-              marginBottom: '16px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '10px',
-            }}
-          >
-            <div style={{ fontSize: '0.76rem', color: '#312E81', lineHeight: '1.4' }}>
-              <div style={{ fontWeight: '800', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <Sparkles size={13} /> Official Admin Seller Account
-              </div>
-              <div>
-                Email: <b>admin@nexo.com</b> &nbsp;|&nbsp; Pass: <b>Admin@123</b>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleFillAdminDemo}
-              style={{
-                backgroundColor: '#312E81',
-                color: '#FFFFFF',
-                border: 'none',
-                borderRadius: '6px',
-                padding: '6px 10px',
-                fontSize: '0.75rem',
-                fontWeight: '700',
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              Auto-Fill
-            </button>
-          </div>
-        )}
 
         {errorMessage && (
           <div

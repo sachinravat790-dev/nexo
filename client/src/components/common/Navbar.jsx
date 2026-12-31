@@ -880,11 +880,11 @@ export default function Navbar({ onSearch }) {
               <Link to="/seller/dashboard?tab=orders" style={{ color: '#FFF', textDecoration: 'none' }}>
                 Incoming Orders
               </Link>
-              <Link to="/admin/catalog" style={{ color: '#FFF', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                <Database size={14} /> Bulk CSV & 48 Categories
-              </Link>
               {isAdminRole && (
                 <>
+                  <Link to="/admin/catalog" style={{ color: '#FFF', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <Database size={14} /> Bulk CSV & 48 Categories
+                  </Link>
                   <Link to="/admin" style={{ color: '#A5B4FC', fontWeight: '700', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '5px' }}>
                     <BarChart3 size={14} /> Revenue Hub
                   </Link>
