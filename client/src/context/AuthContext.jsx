@@ -3,14 +3,21 @@ import apiClient from '../api/apiClient';
 
 const AuthContext = createContext();
 
+const getActiveToken = () =>
+  sessionStorage.getItem('nexo_tab_token') || localStorage.getItem('nexo_token') || null;
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('nexo_token') || null);
+  const [token, setToken] = useState(getActiveToken);
   const [loading, setLoading] = useState(true);
 
-  // App start hone par check karo user logged in hai ya nahi
   useEffect(() => {
-    if (token) {
+    const currentToken = getActiveToken();
+    if (currentToken) {
+      // Pin the resolved token to this tab so signing in elsewhere won't hijack this tab's role
+      if (!sessionStorage.getItem('nexo_tab_token')) {
+        sessionStorage.setItem('nexo_tab_token', currentToken);
+      }
       apiClient
         .get('/auth/me')
         .then((res) => {
@@ -19,7 +26,7 @@ export const AuthProvider = ({ children }) => {
           }
         })
         .catch(() => {
-          logout(); // Token expire ho gaya toh logout karo
+          logout();
         })
         .finally(() => setLoading(false));
     } else {
@@ -27,17 +34,17 @@ export const AuthProvider = ({ children }) => {
     }
   }, [token]);
 
-  // Login Function
   const login = (userData, userToken) => {
+    sessionStorage.setItem('nexo_tab_token', userToken);
+    localStorage.setItem('nexo_token', userToken);
     setUser(userData);
     setToken(userToken);
-    localStorage.setItem('nexo_token', userToken);
   };
 
-  // Logout Function
   const logout = () => {
     setUser(null);
     setToken(null);
+    sessionStorage.removeItem('nexo_tab_token');
     localStorage.removeItem('nexo_token');
   };
 

@@ -7,10 +7,10 @@ const apiClient = axios.create({
   },
 });
 
-// Automatically attach JWT token to every request if available
+// Prefer per-tab sessionStorage token so Buyer & Seller tabs in the same browser don't overwrite each other
 apiClient.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('nexo_token');
+    const token = sessionStorage.getItem('nexo_tab_token') || localStorage.getItem('nexo_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }

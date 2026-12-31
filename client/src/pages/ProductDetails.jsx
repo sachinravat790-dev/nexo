@@ -25,11 +25,13 @@ import Footer from '../components/common/Footer';
 import ProductCard from '../components/product/ProductCard';
 import BargainChatModal from '../components/bargain/BargainChatModal';
 import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
 import apiClient from '../api/apiClient';
 
 export default function ProductDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { addToCart, setIsCartOpen } = useCart();
 
   const [product, setProduct] = useState(null);
@@ -639,7 +641,7 @@ export default function ProductDetails() {
               </div>
 
               {/* Direct Seller Bargain Chat CTA */}
-              {inStock && (
+              {inStock && user?.role !== 'seller' && user?.role !== 'admin' && (
                 <div
                   style={{
                     marginTop: '12px',

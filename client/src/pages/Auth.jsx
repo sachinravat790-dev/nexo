@@ -44,7 +44,6 @@ export default function Auth() {
       const res = await apiClient.post(endpoint, payload);
 
       if (res.data.success) {
-        localStorage.setItem('nexo_token', res.data.token);
         login(res.data.user, res.data.token);
 
         const role = res.data.user?.role;

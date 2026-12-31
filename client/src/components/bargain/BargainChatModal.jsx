@@ -364,8 +364,20 @@ export default function BargainChatModal({ product, isOpen, onClose }) {
         </div>
 
         {error && (
-          <div style={{ backgroundColor: '#FEF2F2', color: '#B91C1C', padding: '8px 16px', fontSize: '0.8rem', fontWeight: '600' }}>
-            {error}
+          <div style={{ backgroundColor: '#FEF2F2', color: '#B91C1C', padding: '10px 16px', fontSize: '0.82rem', fontWeight: '600', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <span>{error}</span>
+            {error.toLowerCase().includes('buyer') && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  navigate('/login');
+                }}
+                style={{ backgroundColor: '#0F172A', color: '#FFF', border: 'none', borderRadius: '6px', padding: '5px 10px', fontSize: '0.76rem', fontWeight: '700', cursor: 'pointer' }}
+              >
+                Sign In as Buyer
+              </button>
+            )}
           </div>
         )}
 
@@ -386,6 +398,7 @@ export default function BargainChatModal({ product, isOpen, onClose }) {
               type="number"
               min="1"
               max={Math.max(1, Number(product.price) - 1)}
+              disabled={!thread?._id}
               placeholder={`Offer price (< ₹${Number(product.price).toLocaleString('en-IN')})`}
               value={offerInput}
               onChange={(e) => setOfferInput(e.target.value)}
@@ -399,7 +412,8 @@ export default function BargainChatModal({ product, isOpen, onClose }) {
             />
             <input
               type="text"
-              placeholder="Write a message to seller..."
+              disabled={!thread?._id}
+              placeholder={thread?._id ? 'Write a message to seller...' : 'Buyer login required to chat'}
               value={messageInput}
               onChange={(e) => setMessageInput(e.target.value)}
               style={{
@@ -412,15 +426,15 @@ export default function BargainChatModal({ product, isOpen, onClose }) {
             />
             <button
               type="submit"
-              disabled={sending}
+              disabled={sending || !thread?._id}
               style={{
-                backgroundColor: '#0F172A',
+                backgroundColor: !thread?._id ? '#94A3B8' : '#0F172A',
                 color: '#FFFFFF',
                 border: 'none',
                 borderRadius: '8px',
                 padding: '9px 14px',
                 fontWeight: '700',
-                cursor: 'pointer',
+                cursor: !thread?._id ? 'not-allowed' : 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '4px',
